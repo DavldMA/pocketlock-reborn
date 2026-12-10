@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     branches: [main]
+    paths: [app/build.gradle.kts]
   workflow_dispatch:
 
 concurrency:
@@ -13,8 +14,12 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.decide.outputs.release }}
+      name: ${{ steps.version.outputs.name }}
+      code: ${{ steps.version.outputs.code }}
     steps:
       - uses: actions/checkout@v4
 
@@ -29,30 +34,37 @@ jobs:
           fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "tag=v$name" >> "$GITHUB_OUTPUT"
 
-      - name: Skip if already released
-        id: check
+      - name: Decide
+        id: decide
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
+          NAME: ${{ steps.version.outputs.name }}
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; bump versionName to publish a new one."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
+          if gh release view "v$NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::v$NAME is already released; bump versionName to publish a new version."
+            echo "release=false" >> "$GITHUB_OUTPUT"
           else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "release=true" >> "$GITHUB_OUTPUT"
           fi
 
+  release:
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    env:
+      NAME: ${{ needs.check.outputs.name }}
+      CODE: ${{ needs.check.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
-        if: steps.check.outputs.skip == 'false'
         with:
           distribution: temurin
           java-version: 17
           cache: gradle
 
       - name: Restore signing key
-        if: steps.check.outputs.skip == 'false'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -73,13 +85,9 @@ jobs:
           } > keystore.properties
 
       - name: Build
-        if: steps.check.outputs.skip == 'false'
         run: ./gradlew assembleRelease --no-daemon
 
       - name: Verify signature
-        if: steps.check.outputs.skip == 'false'
-        env:
-          NAME: ${{ steps.version.outputs.name }}
         run: |
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
           mkdir -p dist
@@ -87,14 +95,10 @@ jobs:
           "$apksigner" verify --print-certs "dist/PocketLock-$NAME.apk"
 
       - name: Publish release
-        if: steps.check.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
-          NAME: ${{ steps.version.outputs.name }}
-          CODE: ${{ steps.version.outputs.code }}
-          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          gh release create "$TAG" "dist/PocketLock-$NAME.apk" \
+          gh release create "v$NAME" "dist/PocketLock-$NAME.apk" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Pocket Lock $NAME" \
