@@ -1,0 +1,77 @@
+package pl.iskri.pocketlock
+
+import android.Manifest
+import android.app.Activity
+import android.app.AppOpsManager
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+
+enum class Permission(val titleRes: Int, val descriptionRes: Int, val required: Boolean) {
+    OVERLAY(R.string.status_overlay, R.string.wizard_overlay_text, true),
+    USAGE(R.string.status_usage_access, R.string.wizard_usage_text, false),
+    NOTIFICATIONS(R.string.status_notifications, R.string.wizard_notifications_text, false),
+    BATTERY(R.string.status_battery, R.string.wizard_battery_text, false),
+    ADMIN(R.string.status_device_admin, R.string.wizard_admin_text, false);
+
+    fun isGranted(context: Context): Boolean = when (this) {
+        OVERLAY -> Settings.canDrawOverlays(context)
+        USAGE -> {
+            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                context.applicationInfo.uid,
+                context.packageName
+            ) == AppOpsManager.MODE_ALLOWED
+        }
+        NOTIFICATIONS -> Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        BATTERY -> (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .isIgnoringBatteryOptimizations(context.packageName)
+        ADMIN -> ScreenTimeout.isAdminActive(context)
+    }
+
+    fun request(activity: Activity) {
+        val pkg = Uri.parse("package:${activity.packageName}")
+        when (this) {
+            OVERLAY -> open(activity, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg),
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            USAGE -> open(activity, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            }
+            BATTERY -> open(activity, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg),
+                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            ADMIN -> open(activity, Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+                putExtra(
+                    DevicePolicyManager.EXTRA_DEVICE_ADMIN,
+                    ComponentName(activity, LockDeviceAdminReceiver::class.java)
+                )
+                putExtra(
+                    DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                    activity.getString(R.string.device_admin_explanation)
+                )
+            })
+        }
+    }
+
+    private fun open(activity: Activity, intent: Intent, fallback: Intent? = null) {
+        try {
+            activity.startActivity(intent)
+        } catch (_: Exception) {
+            fallback?.let { runCatching { activity.startActivity(it) } }
+        }
+    }
+
+    companion object {
+        fun missingRequired(context: Context): Boolean =
+            entries.any { it.required && !it.isGranted(context) }
+    }
+}

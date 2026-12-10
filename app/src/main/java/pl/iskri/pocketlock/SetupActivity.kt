@@ -1,19 +1,10 @@
 package pl.iskri.pocketlock
 
-import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
-import android.app.AppOpsManager
-import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
-import android.provider.Settings
 import android.view.View
 import android.view.WindowInsets
 import android.widget.AdapterView
@@ -23,6 +14,7 @@ import android.widget.CheckBox
 import android.widget.CompoundButton
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
@@ -31,7 +23,7 @@ import kotlin.math.roundToInt
 
 class SetupActivity : Activity() {
 
-    private var tab = TAB_OPTIONS
+    private var showingPermissions = false
 
     // Values of the "Screen off after" spinner, in seconds; 0 means "never".
     private val screenTimeoutValues = intArrayOf(5, 10, 15, 30, 60, 120, 0)
@@ -60,51 +52,16 @@ class SetupActivity : Activity() {
         Prefs.applyTopBarDefaultsAfterUpdate(this)
         setContentView(R.layout.activity_setup)
 
-        findViewById<Button>(R.id.btnTabPermissions).setOnClickListener { setTab(TAB_PERMISSIONS) }
-        findViewById<Button>(R.id.btnTabOptions).setOnClickListener { setTab(TAB_OPTIONS) }
-
         findViewById<ImageButton>(R.id.btnInfo).setOnClickListener { showInstructions() }
 
-        findViewById<Button>(R.id.btnOverlay).setOnClickListener {
-            try {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName")
-                    )
-                )
-            } catch (_: Exception) {
-                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
-            }
-        }
-
-        findViewById<Button>(R.id.btnUsage).setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            } catch (_: Exception) {
-            }
-        }
-
-        findViewById<Button>(R.id.btnNotification).setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-            }
-        }
-
-        findViewById<Button>(R.id.btnBattery).setOnClickListener {
-            try {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        Uri.parse("package:$packageName")
-                    )
-                )
-            } catch (_: Exception) {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            }
-        }
-
-        findViewById<Button>(R.id.btnAdmin).setOnClickListener { requestAdmin() }
+        findViewById<Button>(R.id.btnOverlay).setOnClickListener { Permission.OVERLAY.request(this) }
+        findViewById<Button>(R.id.btnUsage).setOnClickListener { Permission.USAGE.request(this) }
+        findViewById<Button>(R.id.btnNotification).setOnClickListener { Permission.NOTIFICATIONS.request(this) }
+        findViewById<Button>(R.id.btnBattery).setOnClickListener { Permission.BATTERY.request(this) }
+        findViewById<Button>(R.id.btnAdmin).setOnClickListener { Permission.ADMIN.request(this) }
+        findViewById<Button>(R.id.btnRunWizard).setOnClickListener { openWizard() }
+        findViewById<Button>(R.id.btnOpenWizard).setOnClickListener { openWizard() }
+        findViewById<Button>(R.id.btnPermissions).setOnClickListener { showPermissions(true) }
 
         findViewById<Switch>(R.id.swEnabled).setOnCheckedChangeListener(enabledListener)
 
@@ -270,7 +227,20 @@ class SetupActivity : Activity() {
             }
         }
 
-        setTab(if (Settings.canDrawOverlays(this)) TAB_OPTIONS else TAB_PERMISSIONS)
+        Dpad.install(this, findViewById(R.id.swEnabled))
+
+        if (savedInstanceState == null && !Prefs.isWizardDone(this)) {
+            if (Permission.missingRequired(this)) openWizard() else Prefs.setWizardDone(this, true)
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (showingPermissions) showPermissions(false) else super.onBackPressed()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        updateStatus()
     }
 
     override fun onResume() {
@@ -278,33 +248,16 @@ class SetupActivity : Activity() {
         updateStatus()
     }
 
-    private fun setTab(newTab: Int) {
-        tab = newTab
-        findViewById<View>(R.id.tab_permissions).visibility =
-            if (newTab == TAB_PERMISSIONS) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.tab_options).visibility =
-            if (newTab == TAB_OPTIONS) View.VISIBLE else View.GONE
-        findViewById<Button>(R.id.btnTabPermissions).alpha =
-            if (newTab == TAB_PERMISSIONS) 1f else 0.5f
-        findViewById<Button>(R.id.btnTabOptions).alpha =
-            if (newTab == TAB_OPTIONS) 1f else 0.5f
+    private fun showPermissions(show: Boolean) {
+        showingPermissions = show
+        findViewById<View>(R.id.tab_permissions).visibility = if (show) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.tab_options).visibility = if (show) View.GONE else View.VISIBLE
+        findViewById<ScrollView>(R.id.setup_scroll).scrollTo(0, 0)
+        findViewById<View>(if (show) R.id.btnOverlay else R.id.btnPermissions).requestFocus()
     }
 
-    private fun requestAdmin() {
-        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
-            putExtra(
-                DevicePolicyManager.EXTRA_DEVICE_ADMIN,
-                ComponentName(this@SetupActivity, LockDeviceAdminReceiver::class.java)
-            )
-            putExtra(
-                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                getString(R.string.device_admin_explanation)
-            )
-        }
-        try {
-            startActivity(intent)
-        } catch (_: Exception) {
-        }
+    private fun openWizard() {
+        startActivity(Intent(this, WizardActivity::class.java))
     }
 
     private fun showInstructions() {
@@ -316,24 +269,13 @@ class SetupActivity : Activity() {
     }
 
     private fun updateStatus() {
-        val overlay = Settings.canDrawOverlays(this)
-        val notifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
-        val battery = power.isIgnoringBatteryOptimizations(packageName)
-
-        findViewById<TextView>(R.id.tvOverlayStatus).text =
-            getString(R.string.status_overlay) + ": " + yesNo(overlay)
-        findViewById<TextView>(R.id.tvUsageStatus).text =
-            getString(R.string.status_usage_access) + ": " + yesNo(hasUsageAccess())
-        findViewById<TextView>(R.id.tvNotificationStatus).text =
-            getString(R.string.status_notifications) + ": " + yesNo(notifications)
-        findViewById<TextView>(R.id.tvBatteryStatus).text =
-            getString(R.string.status_battery) + ": " + yesNo(battery)
-
-        findViewById<TextView>(R.id.tvAdminStatus).text =
-            getString(R.string.status_device_admin) + ": " +
-            yesNo(ScreenTimeout.isAdminActive(this))
+        findViewById<TextView>(R.id.tvOverlayStatus).text = statusText(Permission.OVERLAY)
+        findViewById<TextView>(R.id.tvUsageStatus).text = statusText(Permission.USAGE)
+        findViewById<TextView>(R.id.tvNotificationStatus).text = statusText(Permission.NOTIFICATIONS)
+        findViewById<TextView>(R.id.tvBatteryStatus).text = statusText(Permission.BATTERY)
+        findViewById<TextView>(R.id.tvAdminStatus).text = statusText(Permission.ADMIN)
+        findViewById<View>(R.id.missing_permissions).visibility =
+            if (Permission.missingRequired(this)) View.VISIBLE else View.GONE
 
         findViewById<TextView>(R.id.tvServiceStatus).text =
             getString(R.string.status_service) + ": " +
@@ -348,22 +290,11 @@ class SetupActivity : Activity() {
         }
     }
 
+    private fun statusText(permission: Permission): String =
+        getString(if (permission.isGranted(this)) R.string.wizard_granted else R.string.wizard_not_granted)
+
     private fun yesNo(value: Boolean): String =
         if (value) getString(R.string.yes) else getString(R.string.no)
 
-    private fun hasUsageAccess(): Boolean {
-        val appOps = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-        return appOps.checkOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS,
-            applicationInfo.uid,
-            packageName
-        ) == AppOpsManager.MODE_ALLOWED
-    }
-
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
-
-    private companion object {
-        const val TAB_PERMISSIONS = 0
-        const val TAB_OPTIONS = 1
-    }
 }

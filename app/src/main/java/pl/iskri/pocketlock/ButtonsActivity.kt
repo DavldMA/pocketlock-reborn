@@ -50,6 +50,7 @@ class ButtonsActivity : Activity() {
         }
 
         rebuildList()
+        Dpad.install(this, addButton)
     }
 
     override fun onResume() {
@@ -104,14 +105,18 @@ class ButtonsActivity : Activity() {
         (Prefs.capturedButtons(this) - Prefs.removedButtons(this)).sorted()
 
     private fun rebuildList() {
+        val focusedRow = list.indexOfChild(list.focusedChild)
         list.removeAllViews()
         val keys = visibleKeys()
         if (keys.isEmpty()) {
             list.addView(infoText(getString(R.string.buttons_empty)))
-            return
+        } else {
+            for (keyCode in keys) {
+                list.addView(buttonRow(keyCode))
+            }
         }
-        for (keyCode in keys) {
-            list.addView(buttonRow(keyCode))
+        if (focusedRow >= 0 && list.getChildAt(focusedRow.coerceAtMost(list.childCount - 1))?.requestFocus() != true) {
+            addButton.requestFocus()
         }
     }
 

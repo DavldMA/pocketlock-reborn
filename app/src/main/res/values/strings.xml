@@ -8,8 +8,31 @@
     <string name="setup_title">Pocket Lock</string>
     <string name="setup_subtitle">Lock screen: 3 presses, just like on the Switch</string>
 
-    <string name="tab_permissions">Permissions</string>
-    <string name="tab_options">Options</string>
+    <string name="btn_permissions">Permissions</string>
+    <string name="btn_run_wizard">Run setup wizard again</string>
+    <string name="permissions_title">Permissions</string>
+    <string name="permissions_missing">A required permission is missing. Open the setup wizard to fix it.</string>
+    <string name="btn_open_wizard">Open setup wizard</string>
+
+    <string name="wizard_step">Step %1$d of %2$d</string>
+    <string name="wizard_back">Back</string>
+    <string name="wizard_next">Next</string>
+    <string name="wizard_skip">Skip</string>
+    <string name="wizard_start">Start</string>
+    <string name="wizard_granted">Granted</string>
+    <string name="wizard_not_granted">Not granted yet</string>
+    <string name="wizard_welcome_title">Welcome to Pocket Lock</string>
+    <string name="wizard_welcome_text">This short setup grants the permissions Pocket Lock needs. Use the D-pad to move and A to select.\n\nEach step opens an Android settings page: turn the option on there, then press Back to return here.</string>
+    <string name="wizard_overlay_text">Lets the lock screen appear on top of your game when the screen wakes up. Without it Pocket Lock cannot work.\n\nFind Pocket Lock in the list and turn on \"Allow display over other apps\".</string>
+    <string name="wizard_usage_text">Lets Pocket Lock see which app is open, so it can pause emulators that need to be stopped and leave RetroArch running.\n\nFind Pocket Lock in the list and turn on usage access.</string>
+    <string name="wizard_notifications_text">Pocket Lock keeps a small notification while the lock is active, so Android does not close it in the background.</string>
+    <string name="wizard_battery_text">Stops Android from killing the lock service to save battery. Choose \"Allow\" in the dialog.</string>
+    <string name="wizard_admin_text">Optional. Lets Pocket Lock turn the screen off again if you wake it by accident and do not unlock it. You can choose the delay later in \"Screen off after\".</string>
+    <string name="wizard_screen_lock_title">System screen lock</string>
+    <string name="wizard_screen_lock_text">For the smoothest unlock, set Android\'s own screen lock to \"None\" or \"Swipe\":\n\nSettings → Security → Screen lock.\n\nPocket Lock replaces it, so the game shows without a flash.</string>
+    <string name="wizard_done_title">All set</string>
+    <string name="wizard_done_text">Press any button (or tap the screen) 3 times to unlock.\n\nYou can change the look, sounds and buttons in the settings. The permissions are under Permissions at the bottom of the settings.</string>
+    <string name="wizard_finish">Turn on the lock</string>
 
     <string name="status_overlay">\"Display over other apps\" permission (required)</string>
     <string name="status_usage_access">Usage access (required to pause emulators safely)</string>
@@ -31,8 +54,8 @@
     <string name="status_device_admin">Device administrator (screen timeout)</string>
     <string name="device_admin_explanation">Pocket Lock uses administrator rights to turn the screen off again when the lock screen is not unlocked in time.</string>
     <string name="screen_timeout_label">Screen off after</string>
-    <string name="screen_timeout_hint">Turns the screen off when the lock screen is not unlocked in time. Requires the device administrator permission (Permissions tab).</string>
-    <string name="screen_timeout_admin_needed">Grant the device administrator permission (Permissions tab) to use the screen-off timeout.</string>
+    <string name="screen_timeout_hint">Turns the screen off when the lock screen is not unlocked in time. Requires the device administrator permission (Permissions, at the bottom of the settings).</string>
+    <string name="screen_timeout_admin_needed">Grant the device administrator permission (Permissions, at the bottom of the settings) to use the screen-off timeout.</string>
     <string name="screen_timeout_never">Never</string>
     <string name="screen_timeout_seconds">%1$d s</string>
     <string name="screen_timeout_minutes">%1$d min</string>

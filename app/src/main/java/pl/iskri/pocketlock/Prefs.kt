@@ -34,6 +34,7 @@ object Prefs {
     private const val KEY_BUTTONS_KNOWN = "buttons_known"
     private const val KEY_BUTTONS_REMOVED = "buttons_removed"
     private const val KEY_PRESS_COUNT = "press_count"
+    private const val KEY_WIZARD_DONE = "wizard_done"
 
     private const val KEY_BG_ENABLED = "bg_enabled"
     private const val KEY_BG_SCALE = "bg_scale"
@@ -63,6 +64,13 @@ object Prefs {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         sp(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    fun isWizardDone(context: Context): Boolean =
+        sp(context).getBoolean(KEY_WIZARD_DONE, false)
+
+    fun setWizardDone(context: Context, done: Boolean) {
+        sp(context).edit().putBoolean(KEY_WIZARD_DONE, done).apply()
     }
 
     fun isSoundEnabled(context: Context): Boolean =
