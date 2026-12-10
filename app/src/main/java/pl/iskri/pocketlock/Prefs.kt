@@ -56,6 +56,9 @@ object Prefs {
     private const val KEY_TOPBAR_MARGIN_LEFT = "topbar_margin_left"
     private const val KEY_TOPBAR_DEFAULTS_VERSION = "topbar_defaults_version"
 
+    private const val KEY_LOCK_STYLE = "lock_style"
+    private const val KEY_PASSCODE = "passcode"
+
     private fun sp(context: Context) =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -248,6 +251,25 @@ object Prefs {
     fun setBackgroundEnabled(context: Context, enabled: Boolean) {
         sp(context).edit().putBoolean(KEY_BG_ENABLED, enabled).apply()
     }
+
+    fun lockStyle(context: Context): LockStyle =
+        LockStyle.fromId(sp(context).getString(KEY_LOCK_STYLE, null))
+
+    fun setLockStyle(context: Context, style: LockStyle) {
+        sp(context).edit().putString(KEY_LOCK_STYLE, style.id).apply()
+    }
+
+    fun passcode(context: Context): List<Int> =
+        sp(context).getString(KEY_PASSCODE, "")
+            ?.split(',')
+            ?.mapNotNull { it.toIntOrNull() }
+            ?: emptyList()
+
+    fun setPasscode(context: Context, code: List<Int>) {
+        sp(context).edit().putString(KEY_PASSCODE, code.joinToString(",")).apply()
+    }
+
+    fun hasPasscode(context: Context): Boolean = passcode(context).isNotEmpty()
 
     fun backgroundScale(context: Context): Float = sp(context).getFloat(KEY_BG_SCALE, 1f)
 

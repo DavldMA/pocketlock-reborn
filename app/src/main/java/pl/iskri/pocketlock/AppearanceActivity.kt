@@ -23,6 +23,8 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
@@ -38,7 +40,7 @@ class AppearanceActivity : Activity() {
     private var previewScale = 1f
     private var screenW = 1
     private var screenH = 1
-    private var tab = TAB_BACKGROUND
+    private var tab = TAB_STYLE
     private var updating = false
 
     private class SliderBinding(
@@ -155,11 +157,11 @@ class AppearanceActivity : Activity() {
             }
         }
 
-        findViewById<Button>(R.id.btnTabBackground).setOnClickListener { setTab(TAB_BACKGROUND) }
-        findViewById<Button>(R.id.btnTabDots).setOnClickListener { setTab(TAB_DOTS) }
-        findViewById<Button>(R.id.btnTabColors).setOnClickListener { setTab(TAB_COLORS) }
-        findViewById<Button>(R.id.btnTabTopBar).setOnClickListener { setTab(TAB_TOPBAR) }
-        setTab(TAB_BACKGROUND)
+        for (entry in tabs) {
+            findViewById<Button>(entry.button).setOnClickListener { setTab(entry.id) }
+        }
+        setTab(TAB_STYLE)
+        buildStylePicker()
 
         val cbTopBar = findViewById<CheckBox>(R.id.cbTopBar)
         cbTopBar.isChecked = Prefs.isTopBarEnabled(this)
@@ -258,27 +260,32 @@ class AppearanceActivity : Activity() {
 
     private fun setTab(newTab: Int) {
         tab = newTab
-        findViewById<View>(R.id.tab_background).visibility =
-            if (newTab == TAB_BACKGROUND) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.tab_dots).visibility =
-            if (newTab == TAB_DOTS) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.tab_colors).visibility =
-            if (newTab == TAB_COLORS) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.tab_topbar).visibility =
-            if (newTab == TAB_TOPBAR) View.VISIBLE else View.GONE
-        findViewById<Button>(R.id.btnTabBackground).alpha =
-            if (newTab == TAB_BACKGROUND) 1f else 0.5f
-        findViewById<Button>(R.id.btnTabDots).alpha =
-            if (newTab == TAB_DOTS) 1f else 0.5f
-        findViewById<Button>(R.id.btnTabColors).alpha =
-            if (newTab == TAB_COLORS) 1f else 0.5f
-        findViewById<Button>(R.id.btnTabTopBar).alpha =
-            if (newTab == TAB_TOPBAR) 1f else 0.5f
-        findViewById<TextView>(R.id.tvHint).text = when (newTab) {
-            TAB_BACKGROUND -> getString(R.string.appearance_hint_background)
-            TAB_DOTS -> getString(R.string.appearance_hint_dots)
-            TAB_TOPBAR -> getString(R.string.appearance_hint_topbar)
-            else -> getString(R.string.appearance_hint_colors)
+        for (entry in tabs) {
+            val selected = entry.id == newTab
+            findViewById<View>(entry.content).visibility = if (selected) View.VISIBLE else View.GONE
+            findViewById<Button>(entry.button).alpha = if (selected) 1f else 0.5f
+            if (selected) findViewById<TextView>(R.id.tvHint).setText(entry.hint)
+        }
+    }
+
+    private fun buildStylePicker() {
+        val group = findViewById<RadioGroup>(R.id.style_group)
+        val current = Prefs.lockStyle(this)
+        for (style in LockStyle.entries) {
+            val button = RadioButton(this).apply {
+                id = View.generateViewId()
+                setText(style.labelRes)
+                setTextColor(0xFFFFFFFF.toInt())
+                textSize = 16f
+                setPadding(dp(8), dp(10), 0, dp(10))
+                isChecked = style == current
+                setOnCheckedChangeListener { _, checked ->
+                    if (!checked) return@setOnCheckedChangeListener
+                    Prefs.setLockStyle(this@AppearanceActivity, style)
+                    refreshPreview()
+                }
+            }
+            group.addView(button)
         }
     }
 
@@ -310,7 +317,7 @@ class AppearanceActivity : Activity() {
     }
 
     private fun refreshPreview() {
-        LockAppearance.apply(preview, this)
+        preview.applyAppearance()
         preview.setPreviewState(1)
         val range = LockAppearance.backgroundPanRangePx(preview, this)
         if (::sbBgX.isInitialized) {
@@ -688,12 +695,23 @@ class AppearanceActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
+    private class TabEntry(val id: Int, val button: Int, val content: Int, val hint: Int)
+
+    private val tabs = listOf(
+        TabEntry(TAB_STYLE, R.id.btnTabStyle, R.id.tab_style, R.string.appearance_hint_style),
+        TabEntry(TAB_BACKGROUND, R.id.btnTabBackground, R.id.tab_background, R.string.appearance_hint_background),
+        TabEntry(TAB_DOTS, R.id.btnTabDots, R.id.tab_dots, R.string.appearance_hint_dots),
+        TabEntry(TAB_COLORS, R.id.btnTabColors, R.id.tab_colors, R.string.appearance_hint_colors),
+        TabEntry(TAB_TOPBAR, R.id.btnTabTopBar, R.id.tab_topbar, R.string.appearance_hint_topbar)
+    )
+
     private companion object {
         const val PICK_IMAGE = 1
         const val TAB_BACKGROUND = 0
         const val TAB_DOTS = 1
         const val TAB_COLORS = 2
         const val TAB_TOPBAR = 3
+        const val TAB_STYLE = 4
         const val SLIDER_STEPS = 1000f
         const val MAX_DIMENSION = 4096
 

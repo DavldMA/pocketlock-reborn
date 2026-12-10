@@ -38,6 +38,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".PasscodeActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".LockActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:excludeFromRecents="true"

@@ -116,6 +116,10 @@ class SetupActivity : Activity() {
             startActivity(Intent(this, ButtonsActivity::class.java))
         }
 
+        findViewById<Button>(R.id.btnPasscode).setOnClickListener {
+            startActivity(Intent(this, PasscodeActivity::class.java))
+        }
+
         val cbSound = findViewById<CheckBox>(R.id.cbSound)
         cbSound.isChecked = Prefs.isSoundEnabled(this)
         cbSound.setOnCheckedChangeListener { _, checked -> Prefs.setSoundEnabled(this, checked) }
@@ -334,6 +338,12 @@ class SetupActivity : Activity() {
         findViewById<TextView>(R.id.tvAdminStatus).text =
             getString(R.string.status_device_admin) + ": " +
             yesNo(ScreenTimeout.isAdminActive(this))
+
+        findViewById<Button>(R.id.btnPasscode).text = getString(R.string.btn_passcode) + "  ·  " +
+            getString(
+                if (Prefs.hasPasscode(this)) R.string.passcode_setup_status_on
+                else R.string.passcode_setup_status_off
+            )
 
         findViewById<TextView>(R.id.tvServiceStatus).text =
             getString(R.string.status_service) + ": " +

@@ -1,6 +1,9 @@
 package pl.iskri.pocketlock
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.media.AudioAttributes
@@ -8,8 +11,9 @@ import android.media.SoundPool
 import android.os.Build
 import android.os.PowerManager
 import android.util.AttributeSet
-import android.util.Log
+import android.util.TypedValue
 import android.view.HapticFeedbackConstants
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -18,23 +22,29 @@ import android.view.WindowInsetsController
 import android.view.animation.AccelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
-import kotlin.math.abs
+import android.widget.LinearLayout
 
 class LockOverlayView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : FrameLayout(context, attrs) {
 
+    private lateinit var dotsContainer: LinearLayout
+    private lateinit var prompt: ConsolePromptView
     private var dots: List<ImageView> = emptyList()
+    private var style = LockStyle.DOTS
+    private var code: List<Int> = emptyList()
+    private val entered = mutableListOf<Int>()
     private var presses = 0
-    private var triggerLatched = false
-    private var hatKeyCode = 0
+    private var previewFilled: Int? = null
+    private var rejecting = false
     private var unlocked = false
     private var exitStarted = false
     private var exitFinished = false
     private var soundPool: SoundPool? = null
     private var pressSoundId = 0
     private var soundLoaded = false
+    private val buttonInput = ButtonInput { keyCode, fromAxis -> onButton(keyCode, fromAxis) }
 
     var interactive: Boolean = true
     var onUnlocked: (() -> Unit)? = null
@@ -42,15 +52,12 @@ class LockOverlayView @JvmOverloads constructor(
 
     override fun onFinishInflate() {
         super.onFinishInflate()
-        dots = listOf(
-            findViewById(R.id.dot1),
-            findViewById(R.id.dot2),
-            findViewById(R.id.dot3)
-        )
+        dotsContainer = findViewById(R.id.dots_container)
+        prompt = findViewById(R.id.console_prompt)
         isFocusable = true
         isFocusableInTouchMode = true
-        LockAppearance.apply(this, context)
-        updateDots()
+        defaultFocusHighlightEnabled = false
+        applyAppearance()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -61,7 +68,7 @@ class LockOverlayView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (!interactive) return
-        if (Prefs.rememberPresses(context)) {
+        if (Prefs.rememberPresses(context) && code.isEmpty()) {
             presses = Prefs.pressCount(context).coerceIn(0, REQUIRED_PRESSES)
             updateDots()
         }
@@ -87,19 +94,46 @@ class LockOverlayView @JvmOverloads constructor(
     }
 
     fun applyAppearance() {
+        style = Prefs.lockStyle(context)
+        code = if (!interactive || hasGamepad()) Prefs.passcode(context) else emptyList()
+        ensureDotCount(if (code.isNotEmpty()) code.size else REQUIRED_PRESSES)
+        dotsContainer.visibility = if (style.isPrompt) View.GONE else View.VISIBLE
+        prompt.configure(style, code.size)
         LockAppearance.apply(this, context)
         updateDots()
     }
 
     fun setPreviewState(count: Int) {
-        presses = count.coerceIn(0, REQUIRED_PRESSES)
+        previewFilled = count
         updateDots()
     }
 
     fun resetPresses() {
         presses = 0
+        entered.clear()
         Prefs.setPressCount(context, 0)
         updateDots()
+    }
+
+    private fun ensureDotCount(count: Int) {
+        if (dotsContainer.childCount == count) {
+            dots = (0 until count).map { dotsContainer.getChildAt(it) as ImageView }
+            return
+        }
+        dotsContainer.removeAllViews()
+        dots = List(count) {
+            ImageView(context).apply {
+                setImageResource(R.drawable.dot)
+                contentDescription = null
+                dotsContainer.addView(this, LinearLayout.LayoutParams(0, 0))
+            }
+        }
+    }
+
+    private fun hasGamepad(): Boolean = InputDevice.getDeviceIds().any { id ->
+        val sources = InputDevice.getDevice(id)?.sources ?: 0
+        sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
+            sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
     }
 
     fun showSystemBars() {
@@ -138,70 +172,101 @@ class LockOverlayView @JvmOverloads constructor(
     }
 
     fun handleKeyEvent(event: KeyEvent) {
-        if (!interactive) return
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            if (!isScreenOn()) return
-            Prefs.setLastKey(context, "keyCode=${event.keyCode} (${KeyEvent.keyCodeToString(event.keyCode)})")
-            Prefs.captureButton(context, event.keyCode)
-            if (!Prefs.isButtonAllowed(context, event.keyCode)) return
-            registerPress()
-        }
+        if (!interactive || !isScreenOn()) return
+        buttonInput.onKey(event)
     }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (!interactive) return super.onGenericMotionEvent(event)
-        if (!isScreenOn()) return true
-        handleHat(event)
-        val value = maxOf(
-            abs(event.getAxisValue(MotionEvent.AXIS_LTRIGGER)),
-            abs(event.getAxisValue(MotionEvent.AXIS_RTRIGGER)),
-            abs(event.getAxisValue(MotionEvent.AXIS_BRAKE)),
-            abs(event.getAxisValue(MotionEvent.AXIS_GAS))
-        )
-        if (value > 0.6f) {
-            if (!triggerLatched) {
-                triggerLatched = true
-                Prefs.setLastKey(context, "trigger (axis=${"%.2f".format(value)})")
-                if (Prefs.isTriggersEnabled(context) || !Prefs.hasUnlockMethod(context)) {
-                    registerPress()
-                }
-            }
-        } else if (value < 0.3f) {
-            triggerLatched = false
-        }
+        if (isScreenOn()) buttonInput.onMotion(event)
         return true
-    }
-
-    /**
-     * The D-pad on some handhelds (e.g. Retroid Pocket) is reported only as the analog HAT
-     * axes, with no DPAD key events. Treat a change of direction as a press and capture it so
-     * it shows up in the buttons list.
-     */
-    private fun handleHat(event: MotionEvent) {
-        val keyCode = ButtonMap.hatKey(
-            event.getAxisValue(MotionEvent.AXIS_HAT_X),
-            event.getAxisValue(MotionEvent.AXIS_HAT_Y)
-        )
-        if (keyCode == null) {
-            hatKeyCode = 0
-            return
-        }
-        if (keyCode == hatKeyCode) return
-        hatKeyCode = keyCode
-        Prefs.setLastKey(context, KeyEvent.keyCodeToString(keyCode))
-        Prefs.captureButton(context, keyCode)
-        if (Prefs.isButtonAllowed(context, keyCode)) registerPress()
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!interactive) return false
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            if (!isScreenOn()) return true
-            if (!Prefs.isTouchEnabled(context) && Prefs.hasUnlockMethod(context)) return true
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && isScreenOn()) {
             Prefs.setLastKey(context, "screen touch")
-            registerPress()
+            onTap()
         }
         return true
+    }
+
+    private fun onButton(keyCode: Int, fromAxis: Boolean) {
+        val trigger = fromAxis &&
+            (keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2)
+        if (trigger) {
+            Prefs.setLastKey(context, "trigger ${ButtonMap.shortName(keyCode)}")
+        } else {
+            Prefs.setLastKey(context, "keyCode=$keyCode (${KeyEvent.keyCodeToString(keyCode)})")
+            Prefs.captureButton(context, keyCode)
+        }
+        when {
+            code.isNotEmpty() -> enterCodeKey(keyCode)
+            style.isPrompt -> when {
+                keyCode in style.unlockKeys -> registerPress(unlockNow = true)
+                ButtonMap.isCodeKey(keyCode) -> prompt.shake()
+            }
+            trigger -> if (Prefs.isTriggersEnabled(context) || !Prefs.hasUnlockMethod(context)) {
+                registerPress()
+            }
+            Prefs.isButtonAllowed(context, keyCode) -> registerPress()
+        }
+    }
+
+    private fun onTap() {
+        when {
+            code.isNotEmpty() -> shake()
+            style.isPrompt -> if (Prefs.isTouchEnabled(context) || !hasGamepad()) {
+                registerPress(unlockNow = true)
+            }
+            Prefs.isTouchEnabled(context) || !Prefs.hasUnlockMethod(context) -> registerPress()
+        }
+    }
+
+    private fun enterCodeKey(keyCode: Int) {
+        if (rejecting || unlocked || !ButtonMap.isCodeKey(keyCode)) return
+        entered += keyCode
+        updateDots()
+        pressFeedback()
+        if (entered.size < code.size) return
+        if (ButtonMap.codeMatches(entered, code)) {
+            unlock()
+        } else {
+            rejectCode()
+        }
+    }
+
+    private fun rejectCode() {
+        rejecting = true
+        if (Prefs.isVibrationEnabled(context)) {
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        }
+        shake()
+        postDelayed({
+            entered.clear()
+            rejecting = false
+            updateDots()
+        }, REJECT_RESET_MS)
+    }
+
+    private fun shake() {
+        if (style.isPrompt) {
+            prompt.shake()
+            return
+        }
+        val base = dotsContainer.translationX
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ConsolePromptView.SHAKE_MS
+            addUpdateListener {
+                dotsContainer.translationX =
+                    base + ConsolePromptView.shakeOffset(it.animatedFraction, dp(14f))
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    dotsContainer.translationX = base
+                }
+            })
+        }.start()
     }
 
     private fun isScreenOn(): Boolean {
@@ -300,13 +365,18 @@ class LockOverlayView @JvmOverloads constructor(
         onEnd()
     }
 
-    private fun registerPress() {
+    private fun registerPress(unlockNow: Boolean = false) {
         if (!interactive || unlocked) return
         if (presses < REQUIRED_PRESSES) presses++
         if (Prefs.rememberPresses(context)) {
             Prefs.setPressCount(context, presses)
         }
         updateDots()
+        pressFeedback()
+        if (unlockNow || presses >= REQUIRED_PRESSES) unlock()
+    }
+
+    private fun pressFeedback() {
         onPress?.invoke()
         if (Prefs.isVibrationEnabled(context)) {
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -314,10 +384,11 @@ class LockOverlayView @JvmOverloads constructor(
         if (Prefs.isSoundEnabled(context)) {
             playPressSound()
         }
-        if (presses >= REQUIRED_PRESSES) {
-            unlocked = true
-            onUnlocked?.invoke()
-        }
+    }
+
+    private fun unlock() {
+        unlocked = true
+        onUnlocked?.invoke()
     }
 
     private fun initSound() {
@@ -346,10 +417,12 @@ class LockOverlayView @JvmOverloads constructor(
     }
 
     private fun updateDots() {
+        val filled = previewFilled ?: if (code.isNotEmpty()) entered.size else presses
+        prompt.setEntered(filled)
         val activeColor = Prefs.dotActiveColor(context)
         val inactiveColor = Prefs.dotInactiveColor(context)
         dots.forEachIndexed { index, dot ->
-            val active = index < presses
+            val active = index < filled
             dot.imageTintList = ColorStateList.valueOf(if (active) activeColor else inactiveColor)
             dot.animate()
                 .scaleX(if (active) 1f else 0.8f)
@@ -359,11 +432,15 @@ class LockOverlayView @JvmOverloads constructor(
         }
     }
 
+    private fun dp(value: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, resources.displayMetrics)
+
     companion object {
         const val REQUIRED_PRESSES = 3
         private const val ZOOM_OUT_SCALE = 0.85f
         private const val ZOOM_IN_SCALE = 1.15f
         private const val FALLBACK_EXTRA_MS = 200L
+        private const val REJECT_RESET_MS = 420L
 
         // TEST BUILD switch: when true, the unlock has no slide animation at all.
         const val DISABLE_EXIT_ANIMATION = false

@@ -10,6 +10,13 @@ work on any Android 8.0+ device.
 ## Features
 
 - **3-press unlock** — any button, trigger or screen tap counts; progress shown as three dots.
+- **Console-style prompts** — instead of the dots, pick a nostalgic prompt: Wii-style
+  *Press Ⓐ to continue*, Xbox-style *Press Ⓐ to start*, PlayStation-style *Press ✕ to continue*,
+  a blinking arcade *PRESS START* or a Game Boy-green *PRESS START*. One press of the shown
+  button opens the lock.
+- **Button password** — set a combination of 3–10 buttons (face buttons, D-pad, shoulders,
+  triggers, Start/Select). It works the same in Retroid's *Retro* and *Xbox* button layouts
+  (A/B and X/Y are matched as pairs), and screen taps never unlock while it is set.
 - **Lock on wake** — appears automatically every time the display turns on.
 - **Apps are paused while locked** — the lock screen is an opaque activity above the running app,
   so music or gameplay does not continue in the background.
@@ -49,9 +56,16 @@ adb install -r PocketLock-1.0.apk
 
 Open **Appearance…** from the Options tab:
 
+- **Style** — three dots (Switch-style) or one of the console prompts.
 - **Background** — choose your own photo or keep the black background; pan/zoom the image.
-- **Dots** — size, spacing and position of the three dots.
+- **Dots** — size, spacing and position of the dots or the prompt.
 - **Colors** — color palette + opacity for the active and inactive dot.
+
+## Button password
+
+Options tab → **Button password…**: press your combination on the console, tap *Next*, press it
+again to confirm. *Remove password* turns it off. If no gamepad is connected (e.g. a phone), the
+password is ignored so the lock can never get stuck.
 
 ## Building from source
 

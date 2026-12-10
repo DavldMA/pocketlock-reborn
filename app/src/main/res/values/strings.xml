@@ -72,7 +72,7 @@
     <string name="appearance_tab_colors">Colors</string>
     <string name="appearance_tab_topbar">Top bar</string>
     <string name="appearance_hint_background">Drag to move, pinch to zoom the background.</string>
-    <string name="appearance_hint_dots">Drag to move, pinch to resize the dots.</string>
+    <string name="appearance_hint_dots">Drag to move, pinch to resize the dots or the prompt.</string>
     <string name="appearance_hint_colors">Pick colors below — drag/pinch on the preview adjusts the dots.</string>
     <string name="appearance_hint_topbar">Shows the time and battery level at the top. Set the bar opacity to 0% to make it transparent.</string>
     <string name="appearance_topbar_enable">Show top bar</string>
@@ -99,6 +99,40 @@
     <string name="appearance_alpha">Opacity</string>
     <string name="appearance_import_failed">Could not load the selected image.</string>
     <string name="appearance_processing">Processing image…</string>
+    <string name="appearance_tab_style">Style</string>
+    <string name="appearance_hint_style">How the lock asks to be opened. Prompt styles open with one press of the button they show; the Dots tab moves and resizes them.</string>
+
+    <string name="style_dots">Switch-style · press any button 3 times</string>
+    <string name="style_wii">Wii-style · Press Ⓐ to continue</string>
+    <string name="style_xbox">Xbox-style · Press Ⓐ to start</string>
+    <string name="style_playstation">PlayStation-style · Press ✕ to continue</string>
+    <string name="style_arcade">Arcade · PRESS START</string>
+    <string name="style_gameboy">Game Boy · PRESS START</string>
+    <string name="style_layout_note">Ⓐ and ✕ accept A or B, so they work in both the Retro and the Xbox button layout.</string>
+
+    <string name="prompt_press">Press</string>
+    <string name="prompt_to_continue">to continue</string>
+    <string name="prompt_to_start">to start</string>
+    <string name="prompt_press_start">PRESS START</string>
+    <string name="prompt_enter_code">Enter your button code</string>
+    <string name="prompt_enter_code_retro">ENTER CODE</string>
+
+    <string name="btn_passcode">Button password…</string>
+    <string name="passcode_title">Button password</string>
+    <string name="passcode_hint">Press a combination of %1$d–%2$d buttons on the console (face buttons, D-pad, shoulders, triggers, Start/Select). While a password is set, only that combination opens the lock and screen taps do nothing. It works the same in the Retro and the Xbox button layout.</string>
+    <string name="passcode_status_set">Current password: %1$d buttons</string>
+    <string name="passcode_status_none">No password: the lock opens with its normal style.</string>
+    <string name="passcode_step_record">Press your new combination…</string>
+    <string name="passcode_step_confirm">Press the same combination again to confirm.</string>
+    <string name="passcode_mismatch">That did not match. Start again.</string>
+    <string name="passcode_saved">Button password saved.</string>
+    <string name="passcode_removed">Button password removed.</string>
+    <string name="passcode_empty">—</string>
+    <string name="btn_passcode_clear">Clear</string>
+    <string name="btn_passcode_next">Next</string>
+    <string name="btn_passcode_remove">Remove password</string>
+    <string name="passcode_setup_status_on">on</string>
+    <string name="passcode_setup_status_off">off</string>
 
     <string name="instructions">Console setup:\n\n1. Grant the \"Display over other apps\" permission — without it the lock screen will not appear on wake.\n2. Grant \"Usage access\" — it lets Pocket Lock distinguish RetroArch from emulators that need to be stopped.\n3. Settings → Security → Screen lock → set \"None\" (recommended: the lock works as an overlay with no flash of the game) or \"Swipe\".\n4. Turn on the \"Lock enabled\" switch above.\n5. Disable battery optimization so the system does not kill the background service.\n6. To have the screen turn off automatically when you do not unlock it, grant the "Device administrator" permission and choose a time in "Screen off after".\n\nUnlock: press any button or tap the screen 3 times.</string>
 </resources>
