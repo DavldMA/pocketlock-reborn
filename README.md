@@ -5,7 +5,9 @@ When the display wakes up, the lock screen shows three dots — unlock it by pre
 button (or tapping the screen) three times.
 
 Originally built for the **Retroid Pocket Nova** (Android 13, 4:3 screen), but it should
-work on any Android 8.0+ device.
+work on any Android 8.1+ device.
+
+> **AI-assisted project.** Pocket Lock is built with the help of AI coding assistants.
 
 ## Features
 
@@ -28,7 +30,8 @@ work on any Android 8.0+ device.
 - **Slide-down unlock animation.**
 - **Click sound & vibration** (can be turned off).
 - **Custom appearance** — your own background photo (stored losslessly as WebP/PNG, up to 4096 px),
-  pan/zoom, plus dot size, position and colors from a palette.
+  animated GIF or looping video (muted, plays only while the screen is on), pan/zoom, plus dot
+  size, position and colors from a palette.
 - **Aspect-ratio independent** — positions are stored as fractions of the screen, so the same
   settings adapt to any resolution (16:9, 4:3, ...).
 - **No ads, no analytics, no internet permission.**
@@ -57,7 +60,8 @@ adb install -r PocketLock-1.0.apk
 Open **Appearance…** from the Options tab:
 
 - **Style** — three dots (Switch-style) or one of the console prompts.
-- **Background** — choose your own photo or keep the black background; pan/zoom the image.
+- **Background** — choose your own photo, GIF or video, or keep the black background;
+  pan/zoom it.
 - **Dots** — size, spacing and position of the dots or the prompt.
 - **Colors** — color palette + opacity for the active and inactive dot.
 
@@ -87,6 +91,6 @@ keyPassword=...
 ## Disclaimer
 
 This is a personal hobby project. **The code, documentation and release process were created
-with the help of AI** (an AI coding assistant). The app is provided "as is", without any
-warranty — use it at your own risk. It is not a security-grade lock (it can be bypassed via
-ADB/recovery) and it is not affiliated with Retroid or Nintendo.
+with the help of AI** (an AI coding assistant, see the note at the top). The app is provided "as is", without any
+warranty, use it at your own risk. It is not a security-grade lock (it can be bypassed via
+ADB/recovery) and it is not affiliated with Retroid, Nintendo or any other company.

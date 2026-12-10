@@ -6,6 +6,7 @@ import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.drawable.Animatable
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.Build
@@ -41,6 +42,7 @@ class LockOverlayView @JvmOverloads constructor(
     private var unlocked = false
     private var exitStarted = false
     private var exitFinished = false
+    private var screenOn = true
     private var soundPool: SoundPool? = null
     private var pressSoundId = 0
     private var soundLoaded = false
@@ -67,6 +69,8 @@ class LockOverlayView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        screenOn = isScreenOn()
+        updateBackgroundAnimation()
         if (!interactive) return
         if (Prefs.rememberPresses(context) && code.isEmpty()) {
             presses = Prefs.pressCount(context).coerceIn(0, REQUIRED_PRESSES)
@@ -83,6 +87,18 @@ class LockOverlayView @JvmOverloads constructor(
         pressSoundId = 0
         soundLoaded = false
         super.onDetachedFromWindow()
+        updateBackgroundAnimation()
+    }
+
+    override fun onScreenStateChanged(screenState: Int) {
+        super.onScreenStateChanged(screenState)
+        screenOn = screenState == SCREEN_STATE_ON
+        updateBackgroundAnimation()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        updateBackgroundAnimation()
     }
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
@@ -101,6 +117,12 @@ class LockOverlayView @JvmOverloads constructor(
         prompt.configure(style, code.size)
         LockAppearance.apply(this, context)
         updateDots()
+        updateBackgroundAnimation()
+    }
+
+    private fun updateBackgroundAnimation() {
+        val animatable = findViewById<ImageView>(R.id.bg_image)?.drawable as? Animatable ?: return
+        if (isAttachedToWindow && screenOn && isShown) animatable.start() else animatable.stop()
     }
 
     fun setPreviewState(count: Int) {

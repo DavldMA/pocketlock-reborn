@@ -11,6 +11,7 @@ object Prefs {
     private const val KEY_ANIMATION_DURATION = "animation_duration"
     private const val DEFAULT_ANIMATION_DURATION = 350
     private const val KEY_BARS_VISIBLE = "bars_visible"
+    private const val KEY_SYSTEM_KEYGUARD = "system_keyguard_seen"
 
     const val ANIMATION_SLIDE_DOWN = "slide_down"
     const val ANIMATION_SLIDE_UP = "slide_up"
@@ -27,6 +28,7 @@ object Prefs {
     private const val KEY_VIBRATION_ENABLED = "vibration_enabled"
     private const val KEY_NOTIFICATION_ENABLED = "notification_enabled"
     private const val KEY_SCREEN_OFF_SECONDS = "screen_off_seconds"
+    private const val KEY_LOCK_DELAY_SECONDS = "lock_delay_seconds"
     private const val DEFAULT_SCREEN_OFF_SECONDS = 10
     private const val KEY_REMEMBER_PRESSES = "remember_presses"
     private const val KEY_TOUCH_ENABLED = "touch_enabled"
@@ -34,6 +36,8 @@ object Prefs {
     private const val KEY_BUTTONS_KNOWN = "buttons_known"
     private const val KEY_BUTTONS_REMOVED = "buttons_removed"
     private const val KEY_PRESS_COUNT = "press_count"
+    private const val KEY_WIZARD_DONE = "wizard_done"
+    private const val KEY_BUTTON_STYLE = "button_style"
 
     private const val KEY_BG_ENABLED = "bg_enabled"
     private const val KEY_BG_SCALE = "bg_scale"
@@ -58,6 +62,13 @@ object Prefs {
 
     private const val KEY_LOCK_STYLE = "lock_style"
     private const val KEY_PASSCODE = "passcode"
+    private const val KEY_BG_TYPE = "bg_type"
+    private const val KEY_BG_MEDIA_W = "bg_media_w"
+    private const val KEY_BG_MEDIA_H = "bg_media_h"
+
+    const val BG_IMAGE = "image"
+    const val BG_GIF = "gif"
+    const val BG_VIDEO = "video"
 
     private fun sp(context: Context) =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -66,6 +77,22 @@ object Prefs {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         sp(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    fun buttonStyle(context: Context): ButtonStyle =
+        sp(context).getString(KEY_BUTTON_STYLE, null)
+            ?.let { name -> ButtonStyle.entries.firstOrNull { it.name == name } }
+            ?: ButtonStyle.XBOX
+
+    fun setButtonStyle(context: Context, style: ButtonStyle) {
+        sp(context).edit().putString(KEY_BUTTON_STYLE, style.name).apply()
+    }
+
+    fun isWizardDone(context: Context): Boolean =
+        sp(context).getBoolean(KEY_WIZARD_DONE, false)
+
+    fun setWizardDone(context: Context, done: Boolean) {
+        sp(context).edit().putBoolean(KEY_WIZARD_DONE, done).apply()
     }
 
     fun isSoundEnabled(context: Context): Boolean =
@@ -94,6 +121,12 @@ object Prefs {
 
     fun setScreenOffSeconds(context: Context, seconds: Int) {
         sp(context).edit().putInt(KEY_SCREEN_OFF_SECONDS, seconds).apply()
+    }
+
+    fun lockDelaySeconds(context: Context): Int = sp(context).getInt(KEY_LOCK_DELAY_SECONDS, 0)
+
+    fun setLockDelaySeconds(context: Context, seconds: Int) {
+        sp(context).edit().putInt(KEY_LOCK_DELAY_SECONDS, seconds).apply()
     }
 
     /** Whether the already-pressed dots are kept when the screen turns off again. */
@@ -208,6 +241,21 @@ object Prefs {
         sp(context).edit().putBoolean(KEY_BARS_VISIBLE, visible).apply()
     }
 
+    fun systemKeyguardSeen(context: Context): Boolean? =
+        if (sp(context).contains(KEY_SYSTEM_KEYGUARD)) {
+            sp(context).getBoolean(KEY_SYSTEM_KEYGUARD, false)
+        } else {
+            null
+        }
+
+    fun setSystemKeyguardSeen(context: Context, seen: Boolean) {
+        sp(context).edit().putBoolean(KEY_SYSTEM_KEYGUARD, seen).apply()
+    }
+
+    fun clearSystemKeyguardSeen(context: Context) {
+        sp(context).edit().remove(KEY_SYSTEM_KEYGUARD).apply()
+    }
+
     fun animationType(context: Context): String =
         sp(context).getString(KEY_ANIMATION_TYPE, ANIMATION_SLIDE_DOWN)
             ?: ANIMATION_SLIDE_DOWN
@@ -270,6 +318,21 @@ object Prefs {
     }
 
     fun hasPasscode(context: Context): Boolean = passcode(context).isNotEmpty()
+
+    fun backgroundType(context: Context): String =
+        sp(context).getString(KEY_BG_TYPE, BG_IMAGE) ?: BG_IMAGE
+
+    fun setBackgroundType(context: Context, type: String) {
+        sp(context).edit().putString(KEY_BG_TYPE, type).apply()
+    }
+
+    fun backgroundMediaWidth(context: Context): Int = sp(context).getInt(KEY_BG_MEDIA_W, 0)
+
+    fun backgroundMediaHeight(context: Context): Int = sp(context).getInt(KEY_BG_MEDIA_H, 0)
+
+    fun setBackgroundMediaSize(context: Context, width: Int, height: Int) {
+        sp(context).edit().putInt(KEY_BG_MEDIA_W, width).putInt(KEY_BG_MEDIA_H, height).apply()
+    }
 
     fun backgroundScale(context: Context): Float = sp(context).getFloat(KEY_BG_SCALE, 1f)
 

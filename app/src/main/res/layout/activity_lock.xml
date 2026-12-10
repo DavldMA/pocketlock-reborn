@@ -13,6 +13,12 @@
         android:scaleType="matrix"
         android:visibility="gone" />
 
+    <pl.iskri.pocketlock.BackgroundVideoView
+        android:id="@+id/bg_video"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
     <pl.iskri.pocketlock.ConsolePromptView
         android:id="@+id/console_prompt"
         android:layout_width="match_parent"
