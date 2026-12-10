@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
@@ -39,6 +40,12 @@ class LockService : Service() {
     private var audioActiveCount = 0
     private var lockedPackage: String? = null
     private val handler = Handler(Looper.getMainLooper())
+    private var pendingLockSince = 0L
+    private var lockDelayWakeLock: PowerManager.WakeLock? = null
+    private val delayedLock = Runnable {
+        cancelPendingLock()
+        if (!(getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive) armLock()
+    }
 
     /**
      * The lock activity is translucent, so well-behaved apps pause themselves (onPause) and
@@ -95,6 +102,7 @@ class LockService : Service() {
             override fun onReceive(context: Context, intent: Intent) {
                 Log.i(TAG, "broadcast: ${intent.action}")
                 if (!Prefs.isEnabled(context)) {
+                    cancelPendingLock()
                     detachOverlay(unmuteMedia = true)
                     abandonAudioFocus(context)
                     LockActivity.finishIfRunning()
@@ -102,7 +110,7 @@ class LockService : Service() {
                     return
                 }
                 when (intent.action) {
-                    Intent.ACTION_SCREEN_OFF -> armLock()
+                    Intent.ACTION_SCREEN_OFF -> onScreenOff()
                     Intent.ACTION_SCREEN_ON -> onScreenOn()
                 }
             }
@@ -128,6 +136,7 @@ class LockService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        cancelPendingLock()
         detachOverlay(unmuteMedia = true)
         PauseActivity.finishIfRunning()
         ScreenTimeout.cancel()
@@ -293,10 +302,43 @@ class LockService : Service() {
         }
     }
 
+    private fun onScreenOff() {
+        val delayMs = Prefs.lockDelaySeconds(this) * 1000L
+        if (delayMs <= 0 || lockArmed) {
+            armLock()
+            return
+        }
+        if (pendingLockSince != 0L) return
+        pendingLockSince = SystemClock.elapsedRealtime()
+        // Handler delays stop counting in deep sleep, so the CPU stays awake until the lock arms
+        lockDelayWakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PocketLock:lockDelay")
+            .apply { acquire(delayMs + LOCK_DELAY_WAKE_SLACK_MS) }
+        handler.postDelayed(delayedLock, delayMs)
+        Log.i(TAG, "lock armed in ${delayMs / 1000} s")
+    }
+
+    private fun cancelPendingLock() {
+        handler.removeCallbacks(delayedLock)
+        pendingLockSince = 0L
+        lockDelayWakeLock?.let { if (it.isHeld) it.release() }
+        lockDelayWakeLock = null
+    }
+
     private fun onScreenOn() {
         val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         Log.i(TAG, "screen on: keyguardLocked=${km.isKeyguardLocked}")
         Prefs.setSystemKeyguardSeen(this, km.isKeyguardLocked)
+        if (pendingLockSince != 0L) {
+            val elapsed = SystemClock.elapsedRealtime() - pendingLockSince
+            cancelPendingLock()
+            if (elapsed < Prefs.lockDelaySeconds(this) * 1000L) {
+                Log.i(TAG, "woke within the lock delay, not locking")
+                return
+            }
+            armLock()
+        }
+        if (!lockArmed) return
         if (km.isKeyguardLocked) {
             // A system lock screen (e.g. "Swipe") is showing and the overlay would sit below it,
             // so show the lock screen as an activity above the system keyguard.
@@ -491,6 +533,7 @@ class LockService : Service() {
         // Audio polling while locked: how long after screen-on to start, how often to check,
         // and how many consecutive "still playing" results trigger the opaque PauseActivity.
         private const val AUDIO_CHECK_START_DELAY_MS = 400L
+        private const val LOCK_DELAY_WAKE_SLACK_MS = 5_000L
         private const val AUDIO_CHECK_INTERVAL_MS = 400L
         private const val AUDIO_CHECKS_TO_STOP = 2
         private const val RETROARCH_PACKAGE = "com.retroarch.aarch64"

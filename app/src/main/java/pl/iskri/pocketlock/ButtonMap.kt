@@ -70,9 +70,71 @@ object ButtonMap {
     fun badge(keyCode: Int): HintPart? = badges[keyCode]
 
     fun label(keyCode: Int): String {
-        val name = names[keyCode] ?: KeyEvent.keyCodeToString(keyCode)
-            .removePrefix("KEYCODE_")
-            .replace('_', ' ')
+        val name = names[keyCode] ?: platformName(keyCode)
         return "$name (keyCode $keyCode)"
     }
+
+    private fun platformName(keyCode: Int): String =
+        KeyEvent.keyCodeToString(keyCode).removePrefix("KEYCODE_").replace('_', ' ')
+
+    private val shortNames = mapOf(
+        KeyEvent.KEYCODE_BUTTON_A to "A",
+        KeyEvent.KEYCODE_BUTTON_B to "B",
+        KeyEvent.KEYCODE_BUTTON_X to "X",
+        KeyEvent.KEYCODE_BUTTON_Y to "Y",
+        KeyEvent.KEYCODE_BUTTON_L1 to "L1",
+        KeyEvent.KEYCODE_BUTTON_R1 to "R1",
+        KeyEvent.KEYCODE_BUTTON_L2 to "L2",
+        KeyEvent.KEYCODE_BUTTON_R2 to "R2",
+        KeyEvent.KEYCODE_BUTTON_THUMBL to "L3",
+        KeyEvent.KEYCODE_BUTTON_THUMBR to "R3",
+        KeyEvent.KEYCODE_BUTTON_START to "Start",
+        KeyEvent.KEYCODE_BUTTON_SELECT to "Select",
+        KeyEvent.KEYCODE_BUTTON_MODE to "Mode",
+        KeyEvent.KEYCODE_DPAD_UP to "↑",
+        KeyEvent.KEYCODE_DPAD_DOWN to "↓",
+        KeyEvent.KEYCODE_DPAD_LEFT to "←",
+        KeyEvent.KEYCODE_DPAD_RIGHT to "→",
+        KeyEvent.KEYCODE_DPAD_CENTER to "●"
+    )
+
+    fun shortName(keyCode: Int): String = shortNames[keyCode] ?: platformName(keyCode)
+
+    // Retro and Xbox layouts swap A/B and X/Y, so a code must match in either layout
+    private val layoutTwins = mapOf(
+        KeyEvent.KEYCODE_BUTTON_A to KeyEvent.KEYCODE_BUTTON_B,
+        KeyEvent.KEYCODE_BUTTON_B to KeyEvent.KEYCODE_BUTTON_A,
+        KeyEvent.KEYCODE_BUTTON_X to KeyEvent.KEYCODE_BUTTON_Y,
+        KeyEvent.KEYCODE_BUTTON_Y to KeyEvent.KEYCODE_BUTTON_X
+    )
+
+    private fun layoutTwin(keyCode: Int): Int = layoutTwins[keyCode] ?: keyCode
+
+    fun codeMatches(entered: List<Int>, code: List<Int>): Boolean =
+        entered.size == code.size && (entered == code || entered == code.map(::layoutTwin))
+
+    fun isCodeKey(keyCode: Int): Boolean =
+        KeyEvent.isGamepadButton(keyCode) || keyCode in dpadKeys
+
+    private val dpadKeys = setOf(
+        KeyEvent.KEYCODE_DPAD_UP,
+        KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_DPAD_LEFT,
+        KeyEvent.KEYCODE_DPAD_RIGHT,
+        KeyEvent.KEYCODE_DPAD_CENTER
+    )
+
+    val confirmKeys: Set<Int> = setOf(
+        KeyEvent.KEYCODE_BUTTON_A,
+        KeyEvent.KEYCODE_BUTTON_B,
+        KeyEvent.KEYCODE_DPAD_CENTER,
+        KeyEvent.KEYCODE_ENTER,
+        KeyEvent.KEYCODE_NUMPAD_ENTER
+    )
+
+    val startKeys: Set<Int> = setOf(
+        KeyEvent.KEYCODE_BUTTON_START,
+        KeyEvent.KEYCODE_ENTER,
+        KeyEvent.KEYCODE_NUMPAD_ENTER
+    )
 }

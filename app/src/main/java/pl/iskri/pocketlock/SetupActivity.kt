@@ -37,6 +37,7 @@ class SetupActivity : Activity() {
 
     // Values of the "Screen off after" spinner, in seconds; 0 means "never".
     private val screenTimeoutValues = intArrayOf(5, 10, 15, 30, 60, 120, 0)
+    private val lockDelayValues = intArrayOf(0, 5, 15, 30, 60, 120, 300, 600)
 
     // Values of the "Unlock animation" spinner.
     private val animationValues = arrayOf(
@@ -86,6 +87,10 @@ class SetupActivity : Activity() {
             startActivity(Intent(this, ButtonsActivity::class.java))
         }
 
+        findViewById<Button>(R.id.btnPasscode).setOnClickListener {
+            startActivity(Intent(this, PasscodeActivity::class.java))
+        }
+
         val cbSound = findViewById<CheckBox>(R.id.cbSound)
         cbSound.isChecked = Prefs.isSoundEnabled(this)
         cbSound.setOnCheckedChangeListener { _, checked -> Prefs.setSoundEnabled(this, checked) }
@@ -123,6 +128,28 @@ class SetupActivity : Activity() {
             Prefs.setNotificationEnabled(this, checked)
             if (Prefs.isEnabled(this)) {
                 LockService.start(this)
+            }
+        }
+
+        val lockDelaySpinner = findViewById<Spinner>(R.id.spLockDelay)
+        lockDelaySpinner.adapter = ArrayAdapter(
+            this,
+            R.layout.spinner_item,
+            lockDelayValues.map { seconds ->
+                when {
+                    seconds <= 0 -> getString(R.string.lock_delay_immediately)
+                    seconds < 60 -> getString(R.string.screen_timeout_seconds, seconds)
+                    else -> getString(R.string.screen_timeout_minutes, seconds / 60)
+                }
+            }
+        ).apply { setDropDownViewResource(R.layout.spinner_dropdown_item) }
+        lockDelaySpinner.setSelection(lockDelayValues.indexOf(Prefs.lockDelaySeconds(this)).coerceAtLeast(0))
+        lockDelaySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                Prefs.setLockDelaySeconds(this@SetupActivity, lockDelayValues[position])
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {
             }
         }
 
@@ -333,6 +360,12 @@ class SetupActivity : Activity() {
         findViewById<TextView>(R.id.tvScreenLockStatus).setText(SystemScreenLock.state(this).textRes)
         findViewById<View>(R.id.missing_permissions).visibility =
             if (Permission.missingRequired(this)) View.VISIBLE else View.GONE
+
+        findViewById<Button>(R.id.btnPasscode).text = getString(R.string.btn_passcode) + "  ·  " +
+            getString(
+                if (Prefs.hasPasscode(this)) R.string.passcode_setup_status_on
+                else R.string.passcode_setup_status_off
+            )
 
         findViewById<TextView>(R.id.tvServiceStatus).text =
             getString(R.string.status_service) + ": " +

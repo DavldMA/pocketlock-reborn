@@ -28,6 +28,7 @@ object Prefs {
     private const val KEY_VIBRATION_ENABLED = "vibration_enabled"
     private const val KEY_NOTIFICATION_ENABLED = "notification_enabled"
     private const val KEY_SCREEN_OFF_SECONDS = "screen_off_seconds"
+    private const val KEY_LOCK_DELAY_SECONDS = "lock_delay_seconds"
     private const val DEFAULT_SCREEN_OFF_SECONDS = 10
     private const val KEY_REMEMBER_PRESSES = "remember_presses"
     private const val KEY_TOUCH_ENABLED = "touch_enabled"
@@ -59,6 +60,8 @@ object Prefs {
     private const val KEY_TOPBAR_MARGIN_LEFT = "topbar_margin_left"
     private const val KEY_TOPBAR_DEFAULTS_VERSION = "topbar_defaults_version"
 
+    private const val KEY_LOCK_STYLE = "lock_style"
+    private const val KEY_PASSCODE = "passcode"
     private const val KEY_BG_TYPE = "bg_type"
     private const val KEY_BG_MEDIA_W = "bg_media_w"
     private const val KEY_BG_MEDIA_H = "bg_media_h"
@@ -118,6 +121,12 @@ object Prefs {
 
     fun setScreenOffSeconds(context: Context, seconds: Int) {
         sp(context).edit().putInt(KEY_SCREEN_OFF_SECONDS, seconds).apply()
+    }
+
+    fun lockDelaySeconds(context: Context): Int = sp(context).getInt(KEY_LOCK_DELAY_SECONDS, 0)
+
+    fun setLockDelaySeconds(context: Context, seconds: Int) {
+        sp(context).edit().putInt(KEY_LOCK_DELAY_SECONDS, seconds).apply()
     }
 
     /** Whether the already-pressed dots are kept when the screen turns off again. */
@@ -290,6 +299,25 @@ object Prefs {
     fun setBackgroundEnabled(context: Context, enabled: Boolean) {
         sp(context).edit().putBoolean(KEY_BG_ENABLED, enabled).apply()
     }
+
+    fun lockStyle(context: Context): LockStyle =
+        LockStyle.fromId(sp(context).getString(KEY_LOCK_STYLE, null))
+
+    fun setLockStyle(context: Context, style: LockStyle) {
+        sp(context).edit().putString(KEY_LOCK_STYLE, style.id).apply()
+    }
+
+    fun passcode(context: Context): List<Int> =
+        sp(context).getString(KEY_PASSCODE, "")
+            ?.split(',')
+            ?.mapNotNull { it.toIntOrNull() }
+            ?: emptyList()
+
+    fun setPasscode(context: Context, code: List<Int>) {
+        sp(context).edit().putString(KEY_PASSCODE, code.joinToString(",")).apply()
+    }
+
+    fun hasPasscode(context: Context): Boolean = passcode(context).isNotEmpty()
 
     fun backgroundType(context: Context): String =
         sp(context).getString(KEY_BG_TYPE, BG_IMAGE) ?: BG_IMAGE
