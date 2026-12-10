@@ -140,10 +140,10 @@ class WizardActivity : Activity() {
             Step.ScreenLock -> {
                 title.setText(R.string.wizard_screen_lock_title)
                 text.setText(R.string.wizard_screen_lock_text)
-                val secure = SystemScreenLock.hasSecureLock(this)
+                val lock = SystemScreenLock.state(this)
                 status.visibility = View.VISIBLE
-                status.setText(if (secure) R.string.screen_lock_secure else R.string.screen_lock_ok)
-                status.setTextColor(if (secure) 0xFFFFB74D.toInt() else 0xFF7CE38B.toInt())
+                status.setText(lock.textRes)
+                status.setTextColor(lock.color)
                 action.visibility = View.VISIBLE
                 action.setText(R.string.btn_manage)
             }

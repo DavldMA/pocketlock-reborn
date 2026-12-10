@@ -38,9 +38,11 @@
     <string name="wizard_battery_text">Stops Android from killing the lock service to save battery. Choose \"Allow\" in the dialog.</string>
     <string name="wizard_admin_text">Optional. Lets Pocket Lock turn the screen off again if you wake it by accident and do not unlock it. You can choose the delay later in \"Screen off after\".</string>
     <string name="wizard_screen_lock_title">System screen lock</string>
-    <string name="wizard_screen_lock_text">For the smoothest unlock, set Android\'s own screen lock to \"None\" or \"Swipe\":\n\nSettings → Security → Screen lock.\n\nPocket Lock replaces it, so the game shows without a flash.</string>
-    <string name="screen_lock_ok">No PIN, pattern or password set</string>
-    <string name="screen_lock_secure">A PIN, pattern or password is set</string>
+    <string name="wizard_screen_lock_text">For the smoothest unlock, set Android\'s own screen lock to \"None\":\n\nSettings → Security → Screen lock.\n\nWith \"Swipe\" or a PIN the system lock screen shows for a moment on every wake, before Pocket Lock.</string>
+    <string name="screen_lock_ok">Set to \"None\" (no flash on wake)</string>
+    <string name="screen_lock_swipe">Set to \"Swipe\": the system lock screen flashes on wake</string>
+    <string name="screen_lock_secure">A PIN, pattern or password is set: the system lock screen flashes on wake</string>
+    <string name="screen_lock_unknown">Unknown: turn the screen off and on once to check</string>
     <string name="wizard_done_title">All set</string>
     <string name="wizard_done_text">Press any button (or tap the screen) 3 times to unlock.\n\nYou can change the look, sounds and buttons in the settings. The permissions are under Permissions at the bottom of the settings.</string>
     <string name="wizard_finish">Turn on the lock</string>
@@ -51,10 +53,8 @@
     <string name="status_battery">Battery optimization disabled</string>
     <string name="status_service">Lock service</string>
     <string name="btn_grant">Grant</string>
-    <string name="status_system_lock">System screen lock set to \"None\" (no flash on wake)</string>
-    <string name="system_lock_unknown">unknown — turn the screen off and on once to check</string>
-    <string name="btn_open_settings">Open settings</string>
-    <string name="system_lock_how">Settings → Security → Screen lock → None</string>
+    <string name="btn_manage">Manage</string>
+    <string name="btn_turn_off">Turn off</string>
     <string name="switch_enabled">Lock enabled</string>
     <string name="checkbox_sound">Click sound</string>
     <string name="checkbox_vibration">Vibration</string>

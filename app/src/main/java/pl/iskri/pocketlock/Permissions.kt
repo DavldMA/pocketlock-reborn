@@ -96,10 +96,23 @@ enum class Permission(val titleRes: Int, val descriptionRes: Int, val required: 
 }
 
 object SystemScreenLock {
-    fun hasSecureLock(context: Context): Boolean =
-        (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure
+    enum class State(val textRes: Int, val color: Int) {
+        NONE(R.string.screen_lock_ok, 0xFF7CE38B.toInt()),
+        SWIPE(R.string.screen_lock_swipe, 0xFFFFB74D.toInt()),
+        SECURE(R.string.screen_lock_secure, 0xFFFFB74D.toInt()),
+        UNKNOWN(R.string.screen_lock_unknown, 0xFFAAAAAA.toInt())
+    }
+
+    // Android has no public API telling "None" from others, so this relies on what LockService saw on the last wake
+    fun state(context: Context): State {
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (km.isDeviceSecure) return State.SECURE
+        val seen = Prefs.systemKeyguardSeen(context) ?: return State.UNKNOWN
+        return if (seen) State.SWIPE else State.NONE
+    }
 
     fun open(activity: Activity) {
+        Prefs.clearSystemKeyguardSeen(activity)
         try {
             activity.startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD))
         } catch (_: Exception) {
