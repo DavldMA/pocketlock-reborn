@@ -11,6 +11,7 @@ object Prefs {
     private const val KEY_ANIMATION_DURATION = "animation_duration"
     private const val DEFAULT_ANIMATION_DURATION = 350
     private const val KEY_BARS_VISIBLE = "bars_visible"
+    private const val KEY_SYSTEM_KEYGUARD = "system_keyguard_seen"
 
     const val ANIMATION_SLIDE_DOWN = "slide_down"
     const val ANIMATION_SLIDE_UP = "slide_up"
@@ -221,6 +222,21 @@ object Prefs {
 
     fun setBarsVisible(context: Context, visible: Boolean) {
         sp(context).edit().putBoolean(KEY_BARS_VISIBLE, visible).apply()
+    }
+
+    fun systemKeyguardSeen(context: Context): Boolean? =
+        if (sp(context).contains(KEY_SYSTEM_KEYGUARD)) {
+            sp(context).getBoolean(KEY_SYSTEM_KEYGUARD, false)
+        } else {
+            null
+        }
+
+    fun setSystemKeyguardSeen(context: Context, seen: Boolean) {
+        sp(context).edit().putBoolean(KEY_SYSTEM_KEYGUARD, seen).apply()
+    }
+
+    fun clearSystemKeyguardSeen(context: Context) {
+        sp(context).edit().remove(KEY_SYSTEM_KEYGUARD).apply()
     }
 
     fun animationType(context: Context): String =

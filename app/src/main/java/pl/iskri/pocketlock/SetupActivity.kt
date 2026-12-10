@@ -2,6 +2,10 @@ package pl.iskri.pocketlock
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.AppOpsManager
+import android.app.KeyguardManager
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -65,10 +69,52 @@ class SetupActivity : Activity() {
 
         findViewById<ImageButton>(R.id.btnInfo).setOnClickListener { showInstructions() }
 
-        for ((id, permission) in permissionButtons) {
-            findViewById<Button>(id).setOnClickListener {
-                permission.open(this)
-                it.postDelayed({ updateStatus() }, 300)
+        findViewById<Button>(R.id.btnOverlay).setOnClickListener {
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (_: Exception) {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            }
+        }
+
+        findViewById<Button>(R.id.btnUsage).setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            } catch (_: Exception) {
+            }
+        }
+
+        findViewById<Button>(R.id.btnSystemLock).setOnClickListener {
+            Prefs.clearSystemKeyguardSeen(this)
+            Toast.makeText(this, R.string.system_lock_how, Toast.LENGTH_LONG).show()
+            try {
+                startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+            } catch (_: Exception) {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            }
+        }
+
+        findViewById<Button>(R.id.btnNotification).setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            }
+        }
+
+        findViewById<Button>(R.id.btnBattery).setOnClickListener {
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (_: Exception) {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }
         }
         findViewById<Button>(R.id.btnScreenLock).setOnClickListener { SystemScreenLock.open(this) }
@@ -322,19 +368,26 @@ class SetupActivity : Activity() {
     }
 
     private fun updateStatus() {
-        findViewById<TextView>(R.id.tvOverlayStatus).text = statusText(Permission.OVERLAY)
-        findViewById<TextView>(R.id.tvUsageStatus).text = statusText(Permission.USAGE)
-        findViewById<TextView>(R.id.tvNotificationStatus).text = statusText(Permission.NOTIFICATIONS)
-        findViewById<TextView>(R.id.tvBatteryStatus).text = statusText(Permission.BATTERY)
-        findViewById<TextView>(R.id.tvAdminStatus).text = statusText(Permission.ADMIN)
-        for ((id, permission) in permissionButtons) {
-            findViewById<Button>(id).setText(permission.actionLabel(this))
-        }
-        findViewById<TextView>(R.id.tvScreenLockStatus).setText(
-            if (SystemScreenLock.hasSecureLock(this)) R.string.screen_lock_secure else R.string.screen_lock_ok
-        )
-        findViewById<View>(R.id.missing_permissions).visibility =
-            if (Permission.missingRequired(this)) View.VISIBLE else View.GONE
+        val overlay = Settings.canDrawOverlays(this)
+        val notifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val battery = power.isIgnoringBatteryOptimizations(packageName)
+
+        findViewById<TextView>(R.id.tvOverlayStatus).text =
+            getString(R.string.status_overlay) + ": " + yesNo(overlay)
+        findViewById<TextView>(R.id.tvSystemLockStatus).text =
+            getString(R.string.status_system_lock) + ": " + systemLockStatus()
+        findViewById<TextView>(R.id.tvUsageStatus).text =
+            getString(R.string.status_usage_access) + ": " + yesNo(hasUsageAccess())
+        findViewById<TextView>(R.id.tvNotificationStatus).text =
+            getString(R.string.status_notifications) + ": " + yesNo(notifications)
+        findViewById<TextView>(R.id.tvBatteryStatus).text =
+            getString(R.string.status_battery) + ": " + yesNo(battery)
+
+        findViewById<TextView>(R.id.tvAdminStatus).text =
+            getString(R.string.status_device_admin) + ": " +
+            yesNo(ScreenTimeout.isAdminActive(this))
 
         findViewById<TextView>(R.id.tvServiceStatus).text =
             getString(R.string.status_service) + ": " +
@@ -349,8 +402,13 @@ class SetupActivity : Activity() {
         }
     }
 
-    private fun statusText(permission: Permission): String =
-        getString(if (permission.isGranted(this)) R.string.wizard_granted else R.string.wizard_not_granted)
+    // Android has no public API telling "None" from others, so this relies on what LockService saw on the last wake
+    private fun systemLockStatus(): String {
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (km.isDeviceSecure) return getString(R.string.no)
+        val seen = Prefs.systemKeyguardSeen(this) ?: return getString(R.string.system_lock_unknown)
+        return yesNo(!seen)
+    }
 
     private fun yesNo(value: Boolean): String =
         if (value) getString(R.string.yes) else getString(R.string.no)
