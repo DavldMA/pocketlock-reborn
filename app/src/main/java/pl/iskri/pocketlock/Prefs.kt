@@ -59,6 +59,14 @@ object Prefs {
     private const val KEY_TOPBAR_MARGIN_LEFT = "topbar_margin_left"
     private const val KEY_TOPBAR_DEFAULTS_VERSION = "topbar_defaults_version"
 
+    private const val KEY_BG_TYPE = "bg_type"
+    private const val KEY_BG_MEDIA_W = "bg_media_w"
+    private const val KEY_BG_MEDIA_H = "bg_media_h"
+
+    const val BG_IMAGE = "image"
+    const val BG_GIF = "gif"
+    const val BG_VIDEO = "video"
+
     private fun sp(context: Context) =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -281,6 +289,21 @@ object Prefs {
 
     fun setBackgroundEnabled(context: Context, enabled: Boolean) {
         sp(context).edit().putBoolean(KEY_BG_ENABLED, enabled).apply()
+    }
+
+    fun backgroundType(context: Context): String =
+        sp(context).getString(KEY_BG_TYPE, BG_IMAGE) ?: BG_IMAGE
+
+    fun setBackgroundType(context: Context, type: String) {
+        sp(context).edit().putString(KEY_BG_TYPE, type).apply()
+    }
+
+    fun backgroundMediaWidth(context: Context): Int = sp(context).getInt(KEY_BG_MEDIA_W, 0)
+
+    fun backgroundMediaHeight(context: Context): Int = sp(context).getInt(KEY_BG_MEDIA_H, 0)
+
+    fun setBackgroundMediaSize(context: Context, width: Int, height: Int) {
+        sp(context).edit().putInt(KEY_BG_MEDIA_W, width).putInt(KEY_BG_MEDIA_H, height).apply()
     }
 
     fun backgroundScale(context: Context): Float = sp(context).getFloat(KEY_BG_SCALE, 1f)

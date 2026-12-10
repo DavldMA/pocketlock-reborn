@@ -101,7 +101,7 @@
     <string name="checkbox_triggers">Count analog triggers (L2/R2) as presses</string>
     <string name="triggers_hint">On some games/controllers L2 and R2 are reported as analog triggers instead of buttons.</string>
     <string name="appearance_title">Appearance</string>
-    <string name="appearance_choose_image">Choose image</string>
+    <string name="appearance_choose_image">Image, GIF or video</string>
     <string name="appearance_black_background">Black background</string>
     <string name="appearance_reset">Reset defaults</string>
     <string name="appearance_reset_section">Reset</string>
@@ -135,8 +135,8 @@
     <string name="appearance_color_active">Active dot color</string>
     <string name="appearance_color_inactive">Inactive dot color</string>
     <string name="appearance_alpha">Opacity</string>
-    <string name="appearance_import_failed">Could not load the selected image.</string>
-    <string name="appearance_processing">Processing image…</string>
+    <string name="appearance_import_failed">Could not load the selected file.</string>
+    <string name="appearance_processing">Processing…</string>
 
     <string name="instructions">Console setup:\n\n1. Grant the \"Display over other apps\" permission — without it the lock screen will not appear on wake.\n2. Grant \"Usage access\" — it lets Pocket Lock distinguish RetroArch from emulators that need to be stopped.\n3. Settings → Security → Screen lock → set \"None\". With \"Swipe\" or a PIN the system lock screen shows for a moment on every wake, before Pocket Lock.\n4. Turn on the \"Lock enabled\" switch above.\n5. Disable battery optimization so the system does not kill the background service.\n6. To have the screen turn off automatically when you do not unlock it, grant the "Device administrator" permission and choose a time in "Screen off after".\n\nUnlock: press any button or tap the screen 3 times.</string>
 </resources>
