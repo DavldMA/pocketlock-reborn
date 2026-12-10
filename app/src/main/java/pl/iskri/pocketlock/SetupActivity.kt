@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.AppOpsManager
+import android.app.KeyguardManager
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
@@ -82,6 +83,16 @@ class SetupActivity : Activity() {
             try {
                 startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
             } catch (_: Exception) {
+            }
+        }
+
+        findViewById<Button>(R.id.btnSystemLock).setOnClickListener {
+            Prefs.clearSystemKeyguardSeen(this)
+            Toast.makeText(this, R.string.system_lock_how, Toast.LENGTH_LONG).show()
+            try {
+                startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+            } catch (_: Exception) {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
             }
         }
 
@@ -324,6 +335,8 @@ class SetupActivity : Activity() {
 
         findViewById<TextView>(R.id.tvOverlayStatus).text =
             getString(R.string.status_overlay) + ": " + yesNo(overlay)
+        findViewById<TextView>(R.id.tvSystemLockStatus).text =
+            getString(R.string.status_system_lock) + ": " + systemLockStatus()
         findViewById<TextView>(R.id.tvUsageStatus).text =
             getString(R.string.status_usage_access) + ": " + yesNo(hasUsageAccess())
         findViewById<TextView>(R.id.tvNotificationStatus).text =
@@ -346,6 +359,14 @@ class SetupActivity : Activity() {
             sw.isChecked = enabled
             sw.setOnCheckedChangeListener(enabledListener)
         }
+    }
+
+    // Android has no public API telling "None" from others, so this relies on what LockService saw on the last wake
+    private fun systemLockStatus(): String {
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (km.isDeviceSecure) return getString(R.string.no)
+        val seen = Prefs.systemKeyguardSeen(this) ?: return getString(R.string.system_lock_unknown)
+        return yesNo(!seen)
     }
 
     private fun yesNo(value: Boolean): String =
