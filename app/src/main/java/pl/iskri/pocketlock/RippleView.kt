@@ -17,7 +17,7 @@ class RippleView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
-    private class Wave(val x: Float, val y: Float, val start: Long)
+    private class Wave(val x: Float, val y: Float, val start: Long, val calm: Boolean = false)
     private class Emitter(val x: Float, val y: Float, var next: Long)
     private class Particle(
         val x: Float, val y: Float, val vx: Float, val vy: Float,
@@ -33,6 +33,8 @@ class RippleView @JvmOverloads constructor(
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val density = resources.displayMetrics.density
+    private var ambient: Emitter? = null
+    private var ambientRadius = 0f
 
     init {
         isClickable = false
@@ -47,7 +49,24 @@ class RippleView @JvmOverloads constructor(
             emitters.clear()
         }
         if (particles.style == ParticleTheme.STYLE_NONE) this.particles.clear()
+        if (!theme.ambient) ambient = null
         invalidate()
+    }
+
+    fun stopAmbient() {
+        ambient = null
+        waves.removeAll { it.calm }
+        invalidate()
+    }
+
+    fun setAmbient(x: Float, y: Float, radius: Float) {
+        if (!theme.ambient) return
+        val current = ambient
+        ambientRadius = radius
+        if (current != null && current.x == x && current.y == y) return
+        waves.removeAll { it.calm }
+        ambient = Emitter(x, y, SystemClock.uptimeMillis())
+        postInvalidateOnAnimation()
     }
 
     fun ripple(x: Float, y: Float) {
@@ -65,7 +84,7 @@ class RippleView @JvmOverloads constructor(
     }
 
     fun clear() {
-        waves.clear()
+        waves.removeAll { !it.calm }
         emitters.clear()
         particles.clear()
         invalidate()
@@ -122,19 +141,31 @@ class RippleView @JvmOverloads constructor(
                 emitter.next = now + period()
             }
         }
+        ambient?.let { emitter ->
+            if (now >= emitter.next) {
+                waves += Wave(emitter.x, emitter.y, now, calm = true)
+                emitter.next = now + AMBIENT_PERIOD_MS
+            }
+        }
         val duration = theme.durationMs.toFloat()
-        waves.removeAll { now - it.start > duration }
+        waves.removeAll { now - it.start > if (it.calm) AMBIENT_DURATION_MS else duration.toLong() }
         val maxRadius = theme.size * minOf(width, height).coerceAtLeast(1)
         val baseAlpha = Color.alpha(theme.color)
         ring.strokeWidth = density * 3f
         for (wave in waves) {
+            if (wave.calm) {
+                val p = ((now - wave.start) / AMBIENT_DURATION_MS.toFloat()).coerceIn(0f, 1f)
+                val radius = ambientRadius * (0.55f + 0.45f * (1f - (1f - p) * (1f - p)))
+                drawWave(canvas, wave, radius, (baseAlpha * AMBIENT_ALPHA * sin(p * PI).toFloat()).toInt())
+                continue
+            }
             val p = ((now - wave.start) / duration).coerceIn(0f, 1f)
             val eased = 1f - (1f - p) * (1f - p)
             drawWave(canvas, wave, maxRadius * eased, (baseAlpha * (1f - p)).toInt())
         }
         particles.removeAll { now - it.start > it.life }
         for (particle in particles) drawParticle(canvas, particle, now)
-        if (waves.isNotEmpty() || emitters.isNotEmpty() || particles.isNotEmpty()) postInvalidateOnAnimation()
+        if (waves.isNotEmpty() || emitters.isNotEmpty() || particles.isNotEmpty() || ambient != null) postInvalidateOnAnimation()
     }
 
     private fun drawWave(canvas: Canvas, wave: Wave, radius: Float, alpha: Int) {
@@ -214,5 +245,8 @@ class RippleView @JvmOverloads constructor(
     companion object {
         private const val MAX_EMITTERS = 8
         private const val MAX_PARTICLES = 160
+        private const val AMBIENT_PERIOD_MS = 1400L
+        private const val AMBIENT_DURATION_MS = 2800L
+        private const val AMBIENT_ALPHA = 0.7f
     }
 }

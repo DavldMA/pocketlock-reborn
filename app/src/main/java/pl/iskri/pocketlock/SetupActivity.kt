@@ -79,9 +79,6 @@ class SetupActivity : Activity() {
 
         findViewById<Switch>(R.id.swEnabled).setOnCheckedChangeListener(enabledListener)
 
-        findViewById<Button>(R.id.btnAppearance).setOnClickListener {
-            startActivity(Intent(this, AppearanceActivity::class.java))
-        }
         findViewById<Button>(R.id.btnThemeEditor).setOnClickListener {
             startActivity(Intent(this, ThemeEditorActivity::class.java))
         }

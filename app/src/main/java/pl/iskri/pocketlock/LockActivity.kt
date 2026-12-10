@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -126,7 +127,11 @@ class LockActivity : Activity() {
         val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         if (km.isKeyguardLocked) {
             km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-                override fun onDismissSucceeded() = exit()
+                override fun onDismissSucceeded() {
+                    LockService.releaseCovers()
+                    exit()
+                }
+
                 override fun onDismissError() = exit()
                 override fun onDismissCancelled() = exit()
             })
@@ -134,6 +139,7 @@ class LockActivity : Activity() {
                 if (!isFinishing && !isDestroyed) exit()
             }, 1500)
         } else {
+            LockService.releaseCovers()
             exit()
         }
     }
@@ -192,6 +198,16 @@ class LockActivity : Activity() {
             } catch (t: Throwable) {
                 Prefs.setLastKey(context, "start error: ${t.javaClass.simpleName}")
             }
+        }
+
+        val isShowing: Boolean get() = instance?.get() != null
+
+        fun forwardKey(event: KeyEvent) {
+            instance?.get()?.dispatchKeyEvent(event)
+        }
+
+        fun forwardMotion(event: MotionEvent) {
+            instance?.get()?.dispatchGenericMotionEvent(event)
         }
 
         /** Clears the press counter, e.g. when the screen is locked again. */

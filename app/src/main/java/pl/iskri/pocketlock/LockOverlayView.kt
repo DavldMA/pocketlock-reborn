@@ -29,6 +29,10 @@ class LockOverlayView @JvmOverloads constructor(
     private lateinit var indicator: IndicatorView
     private lateinit var prompt: ConsolePromptView
     private lateinit var ripple: RippleView
+    private lateinit var elements: ThemeElementsView
+    private var homeShowing = false
+    private var stageAnimator: ValueAnimator? = null
+    private var previewStage: Float? = null
     private var theme = LockTheme()
     private var style = LockStyle.DOTS
     private var code: List<Int> = emptyList()
@@ -37,6 +41,7 @@ class LockOverlayView @JvmOverloads constructor(
     private var previewFilled: Int? = null
     private var rejecting = false
     private var unlocked = false
+    private var pendingApp: String? = null
     private var exitStarted = false
     private var exitFinished = false
     private var screenOn = true
@@ -52,6 +57,7 @@ class LockOverlayView @JvmOverloads constructor(
         indicator = findViewById(R.id.dots_container)
         prompt = findViewById(R.id.console_prompt)
         ripple = findViewById(R.id.ripple)
+        elements = findViewById(R.id.theme_elements)
         isFocusable = true
         isFocusableInTouchMode = true
         defaultFocusHighlightEnabled = false
@@ -61,6 +67,7 @@ class LockOverlayView @JvmOverloads constructor(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         LockAppearance.apply(this, context)
+        applyStage()
     }
 
     override fun onAttachedToWindow() {
@@ -107,11 +114,67 @@ class LockOverlayView @JvmOverloads constructor(
         theme = LockTheme.load(context)
         code = if (!interactive || hasGamepad()) Prefs.passcode(context) else emptyList()
         indicator.countOverride = code.size.takeIf { it > 0 }
-        indicator.visibility = if (style.isPrompt) View.GONE else View.VISIBLE
+        indicator.visibility = if (style.isPrompt || (!theme.indicator.visible && code.isEmpty())) View.GONE else View.VISIBLE
         prompt.configure(style, code.size)
+        if (interactive && stageAnimator == null && presses == 0 && entered.isEmpty()) homeShowing = theme.home.enabled
         LockAppearance.apply(this, context)
         updateDots()
+        applyStage()
         updateBackgroundAnimation()
+    }
+
+    fun setPreviewStage(stage: Float?) {
+        previewStage = stage
+        applyStage()
+    }
+
+    private fun currentStage(): Float = previewStage ?: when {
+        !theme.home.enabled -> 1f
+        homeShowing -> 0f
+        else -> stageAnimator?.animatedValue as? Float ?: 1f
+    }
+
+    private fun applyStage() {
+        val stage = currentStage()
+        elements.stage = stage
+        val shown = if (theme.home.enabled) stage else 1f
+        indicator.alpha = shown
+        indicator.scaleX = 0.85f + 0.15f * shown
+        indicator.scaleY = 0.85f + 0.15f * shown
+        prompt.alpha = shown
+        if (shown >= 1f) {
+            post { updateAmbient() }
+        } else {
+            ripple.clear()
+            ripple.stopAmbient()
+        }
+    }
+
+    private fun updateAmbient() {
+        val onHome = theme.home.enabled && currentStage() < 1f
+        if (!theme.ripple.ambient || indicator.visibility != View.VISIBLE || onHome) {
+            ripple.stopAmbient()
+            return
+        }
+        if (indicator.width == 0) {
+            indicator.addOnLayoutChangeListener(object : OnLayoutChangeListener {
+                override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+                    v.removeOnLayoutChangeListener(this)
+                    updateAmbient()
+                }
+            })
+            return
+        }
+        ripple.setAmbient(indicator.x + indicator.width / 2f, indicator.y + indicator.height / 2f, indicator.iconSize * AMBIENT_SCALE)
+    }
+
+    private fun leaveHome() {
+        homeShowing = false
+        stageAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = theme.home.durationMs.toLong()
+            addUpdateListener { applyStage() }
+            start()
+        }
     }
 
     private fun updateBackgroundAnimation() {
@@ -125,10 +188,17 @@ class LockOverlayView @JvmOverloads constructor(
     }
 
     fun resetPresses() {
+        pendingApp = null
         presses = 0
         entered.clear()
         Prefs.setPressCount(context, 0)
         ripple.clear()
+        if (theme.home.enabled && !unlocked) {
+            stageAnimator?.cancel()
+            stageAnimator = null
+            homeShowing = true
+            applyStage()
+        }
         updateDots()
     }
 
@@ -190,12 +260,15 @@ class LockOverlayView @JvmOverloads constructor(
         if (!interactive) return false
         if (event.actionMasked == MotionEvent.ACTION_DOWN && isScreenOn()) {
             Prefs.setLastKey(context, "screen touch")
+            val touchUnlocks = Prefs.isTouchEnabled(context) || !Prefs.hasUnlockMethod(context)
+            pendingApp = if (code.isEmpty() && !unlocked && touchUnlocks) elements.appAt(event.x, event.y) else null
             onTap(event.x, event.y)
         }
         return true
     }
 
     private fun onButton(keyCode: Int, fromAxis: Boolean) {
+        pendingApp = null
         val trigger = fromAxis &&
             (keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2)
         if (trigger) {
@@ -203,6 +276,11 @@ class LockOverlayView @JvmOverloads constructor(
         } else {
             Prefs.setLastKey(context, "keyCode=$keyCode (${KeyEvent.keyCodeToString(keyCode)})")
             Prefs.captureButton(context, keyCode)
+        }
+        if (homeShowing) {
+            leaveHome()
+            pressFeedback(null)
+            return
         }
         when {
             code.isNotEmpty() -> enterCodeKey(keyCode)
@@ -218,6 +296,11 @@ class LockOverlayView @JvmOverloads constructor(
     }
 
     private fun onTap(x: Float, y: Float) {
+        if (homeShowing) {
+            leaveHome()
+            pressFeedback(x to y)
+            return
+        }
         when {
             code.isNotEmpty() -> shake()
             style.isPrompt -> if (Prefs.isTouchEnabled(context) || !hasGamepad()) {
@@ -405,10 +488,20 @@ class LockOverlayView @JvmOverloads constructor(
     private fun indicatorOrigin(index: Int): Pair<Float, Float> =
         if (style.isPrompt) width / 2f to height / 2f else indicator.centerOf(index)
 
+    private fun openApp(app: String) {
+        val launch = context.packageManager.getLaunchIntentForPackage(app) ?: return
+        try {
+            context.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+        }
+    }
+
     private fun unlock() {
         unlocked = true
         if (Prefs.isSoundEnabled(context)) ThemeSounds.playOnce(context, theme.sounds.unlock)
         onUnlocked?.invoke()
+        pendingApp?.let(::openApp)
+        pendingApp = null
     }
 
     private fun initSound() {
@@ -419,6 +512,7 @@ class LockOverlayView @JvmOverloads constructor(
         val filled = previewFilled ?: if (code.isNotEmpty()) entered.size else presses
         prompt.setEntered(filled)
         indicator.setFilled(filled, previewFilled == null)
+        elements.setPresses(filled, requiredPresses())
     }
 
     private fun dp(value: Float): Float =
@@ -426,6 +520,7 @@ class LockOverlayView @JvmOverloads constructor(
 
     companion object {
         private const val BOTTOM_ORIGIN = 0.9f
+        private const val AMBIENT_SCALE = 1.5f
         private const val ZOOM_OUT_SCALE = 0.85f
         private const val ZOOM_IN_SCALE = 1.15f
         private const val FALLBACK_EXTRA_MS = 200L

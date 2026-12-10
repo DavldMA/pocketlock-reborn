@@ -35,6 +35,13 @@ class LockService : Service() {
 
     private var screenReceiver: BroadcastReceiver? = null
     private var overlayView: LockOverlayView? = null
+    private val covers by lazy {
+        SecondaryCovers(
+            this,
+            { event -> overlayView?.handleKeyEvent(event) ?: LockActivity.forwardKey(event) },
+            { event -> overlayView?.onGenericMotionEvent(event) ?: LockActivity.forwardMotion(event) }
+        )
+    }
     private var lockArmed = false
     private var mediaMuted = false
     private var audioActiveCount = 0
@@ -112,12 +119,14 @@ class LockService : Service() {
                 when (intent.action) {
                     Intent.ACTION_SCREEN_OFF -> onScreenOff()
                     Intent.ACTION_SCREEN_ON -> onScreenOn()
+                    Intent.ACTION_USER_PRESENT -> if (overlayView == null && !LockActivity.isShowing) releaseCovers()
                 }
             }
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
         }
         registerReceiver(receiver, filter)
         screenReceiver = receiver
@@ -219,6 +228,8 @@ class LockService : Service() {
         PauseActivity.finishIfRunning()
         ScreenTimeout.cancel()
         attachOverlay()
+        covers.show()
+        activeCovers = covers
         requestAudioFocus(this)
         // Silence media for the whole locked period (the app behind the lock may ignore audio
         // focus, e.g. Dolphin) and restore it on unlock / screen-off cleanup.
@@ -447,6 +458,7 @@ class LockService : Service() {
         if (unmuteMedia) {
             unmuteMedia()
             Prefs.setPressCount(this, 0)
+            releaseCovers()
         }
         handler.removeCallbacks(audioCheckRunnable)
         PauseActivity.finishIfRunning()
@@ -527,6 +539,14 @@ class LockService : Service() {
     }
 
     companion object {
+        @Volatile
+        private var activeCovers: SecondaryCovers? = null
+
+        fun releaseCovers() {
+            activeCovers?.hide()
+            activeCovers = null
+        }
+
         private const val TAG = "PocketLock"
         private const val CHANNEL_ID = "pocketlock"
         private const val NOTIFICATION_ID = 1

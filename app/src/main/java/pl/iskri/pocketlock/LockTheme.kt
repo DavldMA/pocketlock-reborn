@@ -26,7 +26,11 @@ data class IndicatorTheme(
     val done: List<ThemeIcon> = emptyList(),
     val pressAnimation: String = PRESS_POP,
     val idleAnimation: String = IDLE_NONE,
-    val layout: String = LAYOUT_ROW
+    val layout: String = LAYOUT_ROW,
+    val visible: Boolean = true,
+    val single: Boolean = false,
+    val label: String = "",
+    val labelColor: Int = 0xFF000000.toInt()
 ) {
     fun idleIcon(index: Int): ThemeIcon = idle.pick(index)
     fun pressedIcon(index: Int): ThemeIcon = pressed.pick(index)
@@ -42,6 +46,10 @@ data class IndicatorTheme(
         .put("pressAnimation", pressAnimation)
         .put("idleAnimation", idleAnimation)
         .put("layout", layout)
+        .put("visible", visible)
+        .put("single", single)
+        .put("label", label)
+        .put("labelColor", labelColor)
 
     companion object {
         const val MIN_COUNT = 1
@@ -92,9 +100,15 @@ data class IndicatorTheme(
                 done = iconList(json.optJSONArray("done")),
                 pressAnimation = json.optString("pressAnimation", PRESS_POP),
                 idleAnimation = json.optString("idleAnimation", IDLE_NONE),
-                layout = json.optString("layout", LAYOUT_ROW)
+                layout = json.optString("layout", LAYOUT_ROW),
+                visible = json.optBoolean("visible", true),
+                single = json.optBoolean("single", false),
+                label = json.optString("label", "").take(MAX_LABEL),
+                labelColor = json.optInt("labelColor", 0xFF000000.toInt())
             )
         }
+
+        const val MAX_LABEL = 3
     }
 }
 
@@ -105,7 +119,8 @@ data class RippleTheme(
     val linger: Boolean = false,
     val durationMs: Int = 700,
     val size: Float = 0.35f,
-    val style: String = STYLE_RING
+    val style: String = STYLE_RING,
+    val ambient: Boolean = false
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("enabled", enabled)
@@ -115,6 +130,7 @@ data class RippleTheme(
         .put("linger", linger)
         .put("durationMs", durationMs)
         .put("size", size.toDouble())
+        .put("ambient", ambient)
 
     companion object {
         const val ORIGIN_PRESS = "press"
@@ -137,7 +153,8 @@ data class RippleTheme(
                 linger = json.optBoolean("linger", false),
                 durationMs = json.optInt("durationMs", 700).coerceIn(150, 3000),
                 size = json.optDouble("size", 0.35).toFloat().coerceIn(0.05f, 1.5f),
-                style = json.optString("style", STYLE_RING)
+                style = json.optString("style", STYLE_RING),
+                ambient = json.optBoolean("ambient", false)
             )
         }
     }
@@ -203,6 +220,17 @@ data class SoundTheme(
     }
 }
 
+data class HomeTheme(val enabled: Boolean = false, val durationMs: Int = 700) {
+    fun toJson(): JSONObject = JSONObject().put("enabled", enabled).put("durationMs", durationMs)
+
+    companion object {
+        fun fromJson(json: JSONObject?): HomeTheme {
+            if (json == null) return HomeTheme()
+            return HomeTheme(json.optBoolean("enabled", false), json.optInt("durationMs", 700).coerceIn(150, 3000))
+        }
+    }
+}
+
 data class ThemeElement(
     val id: Long = System.nanoTime(),
     val type: String = TYPE_TEXT,
@@ -215,13 +243,30 @@ data class ThemeElement(
     val font: String = ThemeFonts.DEFAULT,
     val bold: Boolean = false,
     val shadow: Boolean = true,
-    val image: String = "",
+    val images: List<String> = emptyList(),
     val tint: Boolean = false,
     val alpha: Float = 1f,
     val rotation: Float = 0f,
-    val animation: String = ANIM_NONE
+    val animation: String = ANIM_NONE,
+    val style: String = "",
+    val source: String = "",
+    val script: String = "",
+    val cycle: Boolean = false,
+    val color2: Int = 0x40FFFFFF,
+    val thickness: Float = 10f,
+    val app: String = "",
+    val screen: String = SCREEN_LOCK,
+    val homeX: Float? = null,
+    val homeY: Float? = null,
+    val homeSize: Float? = null,
+    val enter: String = ENTER_FADE
 ) {
     val isImage: Boolean get() = type == TYPE_IMAGE
+    val image: String get() = images.firstOrNull().orEmpty()
+    val onLock: Boolean get() = screen != SCREEN_HOME
+    val onHome: Boolean get() = screen != SCREEN_LOCK
+    val isTextual: Boolean get() = type == TYPE_TEXT || type == TYPE_DATE || type == TYPE_BATTERY ||
+        (type == TYPE_CLOCK && style != CLOCK_ANALOG)
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -236,10 +281,25 @@ data class ThemeElement(
         .put("bold", bold)
         .put("shadow", shadow)
         .put("image", image)
+        .put("images", JSONArray(images))
         .put("tint", tint)
         .put("alpha", alpha.toDouble())
         .put("rotation", rotation.toDouble())
         .put("animation", animation)
+        .put("style", style)
+        .put("source", source)
+        .put("script", script)
+        .put("cycle", cycle)
+        .put("color2", color2)
+        .put("thickness", thickness.toDouble())
+        .put("app", app)
+        .put("screen", screen)
+        .put("enter", enter)
+        .apply {
+            homeX?.let { put("homeX", it.toDouble()) }
+            homeY?.let { put("homeY", it.toDouble()) }
+            homeSize?.let { put("homeSize", it.toDouble()) }
+        }
 
     companion object {
         const val TYPE_TEXT = "text"
@@ -247,9 +307,11 @@ data class ThemeElement(
         const val TYPE_DATE = "date"
         const val TYPE_BATTERY = "battery"
         const val TYPE_IMAGE = "image"
-        val TYPES = listOf(TYPE_TEXT, TYPE_CLOCK, TYPE_DATE, TYPE_BATTERY, TYPE_IMAGE)
+        const val TYPE_PROGRESS = "progress"
+        const val TYPE_SHORTCUT = "shortcut"
         const val MIN_SIZE = 6f
         const val MAX_SIZE = 600f
+        const val MAX_IMAGES = 12
         const val ANIM_NONE = "none"
         const val ANIM_FLOAT = "float"
         const val ANIM_PULSE = "pulse"
@@ -258,25 +320,79 @@ data class ThemeElement(
         const val ANIM_SWING = "swing"
         const val ANIM_SHAKE = "shake"
         val ANIMATIONS = listOf(ANIM_NONE, ANIM_FLOAT, ANIM_PULSE, ANIM_FADE, ANIM_SPIN, ANIM_SWING, ANIM_SHAKE)
+        const val CLOCK_DIGITAL = ""
+        const val CLOCK_STACKED = "stacked"
+        const val CLOCK_ANALOG = "analog"
+        val CLOCK_STYLES = listOf(CLOCK_DIGITAL, CLOCK_STACKED, CLOCK_ANALOG)
+        const val BAR_LINE = ""
+        const val BAR_RING = "ring"
+        const val BAR_CELLS = "cells"
+        const val BAR_DOTS = "dots"
+        val BAR_STYLES = listOf(BAR_LINE, BAR_RING, BAR_CELLS, BAR_DOTS)
+        const val SOURCE_BATTERY = ""
+        const val SOURCE_UNLOCK = "unlock"
+        const val SOURCE_DAY = "day"
+        const val SOURCE_HOUR = "hour"
+        const val SOURCE_MINUTE = "minute"
+        const val SOURCE_MUSIC = "music"
+        const val SOURCE_BLUETOOTH = "bluetooth"
+        val PROGRESS_SOURCES = listOf(SOURCE_BATTERY, SOURCE_UNLOCK, SOURCE_DAY, SOURCE_HOUR, SOURCE_MINUTE, SOURCE_MUSIC, SOURCE_BLUETOOTH)
+        const val IMAGE_FILES = ""
+        const val IMAGE_ALBUM_ART = "music"
+        const val SCREEN_LOCK = "lock"
+        const val SCREEN_HOME = "home"
+        const val SCREEN_BOTH = "both"
+        val SCREENS = listOf(SCREEN_LOCK, SCREEN_HOME, SCREEN_BOTH)
+        const val ENTER_NONE = "none"
+        const val ENTER_FADE = "fade"
+        const val ENTER_RISE = "rise"
+        const val ENTER_DROP = "drop"
+        const val ENTER_ZOOM = "zoom"
+        const val ENTER_LEFT = "left"
+        const val ENTER_RIGHT = "right"
+        val ENTERS = listOf(ENTER_FADE, ENTER_RISE, ENTER_DROP, ENTER_ZOOM, ENTER_LEFT, ENTER_RIGHT, ENTER_NONE)
 
-        fun fromJson(json: JSONObject): ThemeElement = ThemeElement(
-            id = json.optLong("id", System.nanoTime()),
-            type = json.optString("type", TYPE_TEXT),
-            text = json.optString("text", ""),
-            format = json.optString("format", ""),
-            x = json.optDouble("x", 0.5).toFloat().coerceIn(0f, 1f),
-            y = json.optDouble("y", 0.25).toFloat().coerceIn(0f, 1f),
-            size = json.optDouble("size", 32.0).toFloat().coerceIn(MIN_SIZE, MAX_SIZE),
-            color = json.optInt("color", 0xFFFFFFFF.toInt()),
-            font = json.optString("font", ThemeFonts.DEFAULT),
-            bold = json.optBoolean("bold", false),
-            shadow = json.optBoolean("shadow", true),
-            image = File(json.optString("image", "")).name,
-            tint = json.optBoolean("tint", false),
-            alpha = json.optDouble("alpha", 1.0).toFloat().coerceIn(0f, 1f),
-            rotation = json.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f),
-            animation = json.optString("animation", ANIM_NONE)
-        )
+        fun fromJson(json: JSONObject): ThemeElement {
+            val listed = json.optJSONArray("images")?.let { array ->
+                (0 until array.length()).map { File(array.optString(it)).name }.filter { it.isNotEmpty() }
+            }.orEmpty()
+            val single = File(json.optString("image", "")).name
+            return ThemeElement(
+                id = json.optLong("id", System.nanoTime()),
+                type = json.optString("type", TYPE_TEXT),
+                text = json.optString("text", ""),
+                format = json.optString("format", ""),
+                x = json.optDouble("x", 0.5).toFloat().coerceIn(0f, 1f),
+                y = json.optDouble("y", 0.25).toFloat().coerceIn(0f, 1f),
+                size = json.optDouble("size", 32.0).toFloat().coerceIn(MIN_SIZE, MAX_SIZE),
+                color = json.optInt("color", 0xFFFFFFFF.toInt()),
+                font = json.optString("font", ThemeFonts.DEFAULT),
+                bold = json.optBoolean("bold", false),
+                shadow = json.optBoolean("shadow", true),
+                images = listed.ifEmpty { listOfNotNull(single.takeIf { it.isNotEmpty() }) }.take(MAX_IMAGES),
+                tint = json.optBoolean("tint", false),
+                alpha = json.optDouble("alpha", 1.0).toFloat().coerceIn(0f, 1f),
+                rotation = json.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f),
+                animation = json.optString("animation", ANIM_NONE),
+                style = json.optString("style", ""),
+                source = json.optString("source", ""),
+                script = json.optString("script", "").take(MAX_SCRIPT),
+                cycle = json.optBoolean("cycle", false),
+                color2 = json.optInt("color2", 0x40FFFFFF),
+                thickness = json.optDouble("thickness", 10.0).toFloat().coerceIn(1f, 80f),
+                app = json.optString("app", ""),
+                screen = json.optString("screen", SCREEN_LOCK).takeIf { it in SCREENS } ?: SCREEN_LOCK,
+                homeX = optFloat(json, "homeX")?.coerceIn(0f, 1f),
+                homeY = optFloat(json, "homeY")?.coerceIn(0f, 1f),
+                homeSize = optFloat(json, "homeSize")?.coerceIn(MIN_SIZE, MAX_SIZE),
+                enter = json.optString("enter", ENTER_FADE)
+            )
+        }
+
+        const val MAX_SCRIPT = 4000
+
+        private fun optFloat(json: JSONObject, key: String): Float? =
+            if (json.has(key)) json.optDouble(key).takeIf { !it.isNaN() }?.toFloat() else null
     }
 }
 
@@ -285,6 +401,7 @@ data class LockTheme(
     val ripple: RippleTheme = RippleTheme(),
     val sounds: SoundTheme = SoundTheme(),
     val particles: ParticleTheme = ParticleTheme(),
+    val home: HomeTheme = HomeTheme(),
     val elements: List<ThemeElement> = emptyList()
 ) {
     fun toJson(): JSONObject = JSONObject()
@@ -293,6 +410,7 @@ data class LockTheme(
         .put("ripple", ripple.toJson())
         .put("sounds", sounds.toJson())
         .put("particles", particles.toJson())
+        .put("home", home.toJson())
         .put("elements", JSONArray().apply { elements.forEach { put(it.toJson()) } })
 
     fun referencedFiles(): Set<String> {
@@ -303,7 +421,7 @@ data class LockTheme(
         val fonts = elements.map { it.font }
             .filter { it.startsWith(ThemeIcon.FILE_PREFIX) }
             .map { it.removePrefix(ThemeIcon.FILE_PREFIX) }
-        val images = elements.filter { it.isImage && it.image.isNotEmpty() }.map { it.image }
+        val images = elements.flatMap { it.images }
         return (icons.mapNotNull { it.imageFile } + sounds + fonts + images).map { File(it).name }.toSet()
     }
 
@@ -350,6 +468,7 @@ data class LockTheme(
             ripple = RippleTheme.fromJson(json.optJSONObject("ripple")),
             sounds = SoundTheme.fromJson(json.optJSONObject("sounds")),
             particles = ParticleTheme.fromJson(json.optJSONObject("particles")),
+            home = HomeTheme.fromJson(json.optJSONObject("home")),
             elements = json.optJSONArray("elements")?.let { array ->
                 (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let(ThemeElement::fromJson) }
             } ?: emptyList()

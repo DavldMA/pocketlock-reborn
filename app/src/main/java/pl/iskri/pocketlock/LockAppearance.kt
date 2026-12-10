@@ -70,7 +70,7 @@ object LockAppearance {
         val dots = root.findViewById<IndicatorView>(R.id.dots_container)
         val topBar = root.findViewById<LockTopBar>(R.id.top_bar)
         val theme = LockTheme.load(context)
-        root.findViewById<ThemeElementsView>(R.id.theme_elements)?.configure(theme.elements)
+        root.findViewById<ThemeElementsView>(R.id.theme_elements)?.configure(theme.elements, theme.home.enabled)
         root.findViewById<RippleView>(R.id.ripple)?.configure(theme.ripple, theme.particles)
         if (background != null) {
             applyBackground(background, video, context, root.width, root.height)

@@ -27,9 +27,11 @@ import kotlin.math.roundToInt
 class ThemeEditorActivity : Activity() {
 
     private enum class Tab(val label: Int) {
+        TEMPLATES(R.string.te_tab_templates),
         UNLOCK(R.string.te_tab_unlock),
         EFFECTS(R.string.te_tab_effects),
         ITEMS(R.string.te_tab_items),
+        SCREEN(R.string.te_tab_screen),
         THEME(R.string.te_tab_theme)
     }
 
@@ -61,6 +63,10 @@ class ThemeEditorActivity : Activity() {
     private var pendingFontElement: Long? = null
     private var pendingSoundSlot: String? = null
     private var pendingImageElement: Long? = null
+    private var pendingImageAdd = false
+    private var editingHome = false
+    private val thumbnails = HashMap<Int, android.graphics.Bitmap>()
+    private var transition: android.animation.ValueAnimator? = null
 
     private val snapEnabled get() = editorPrefs.getBoolean(KEY_SNAP, true)
     private val gridDivisions get() = editorPrefs.getInt(KEY_GRID, 0)
@@ -76,6 +82,14 @@ class ThemeEditorActivity : Activity() {
         tabBar = findViewById(R.id.editor_tabs)
         scroll = findViewById(R.id.editor_scroll)
         panel = ThemePanel(this, findViewById(R.id.editor_panel))
+        panel.usedColors = ::usedColors
+        panel.isSectionOpen = { key, open -> editorPrefs.getBoolean(SECTION_PREFIX + key, open) }
+        panel.onSectionToggle = { key ->
+            val open = editorPrefs.getBoolean(SECTION_PREFIX + key, false)
+            editorPrefs.edit().putBoolean(SECTION_PREFIX + key, !panel.isSectionOpen(key, open)).apply()
+            buildPanel()
+        }
+        panel.usedImages = { (theme.indicator.idle + theme.indicator.pressed + theme.indicator.done).mapNotNull { it.imageFile } }
 
         preview = LayoutInflater.from(this).inflate(R.layout.activity_lock, container, false) as LockOverlayView
         preview.interactive = false
@@ -110,8 +124,8 @@ class ThemeEditorActivity : Activity() {
         when (keyCode) {
             KeyEvent.KEYCODE_BUTTON_L1 -> switchTab(Tab.values()[(tab.ordinal - 1).mod(Tab.values().size)])
             KeyEvent.KEYCODE_BUTTON_R1 -> switchTab(Tab.values()[(tab.ordinal + 1).mod(Tab.values().size)])
-            KeyEvent.KEYCODE_BUTTON_L2 -> resizeTarget(1f / RESIZE_STEP)
-            KeyEvent.KEYCODE_BUTTON_R2 -> resizeTarget(RESIZE_STEP)
+            KeyEvent.KEYCODE_BUTTON_L2 -> scale(1f / RESIZE_STEP)
+            KeyEvent.KEYCODE_BUTTON_R2 -> scale(RESIZE_STEP)
             KeyEvent.KEYCODE_BUTTON_Y -> nextElement()
             KeyEvent.KEYCODE_BUTTON_X -> testPress()
             else -> return super.onKeyDown(keyCode, event)
@@ -119,20 +133,34 @@ class ThemeEditorActivity : Activity() {
         return true
     }
 
+    private val homeView get() = editingHome && theme.home.enabled && tab == Tab.ITEMS
+
     private fun switchTab(next: Tab) {
         if (next == tab) return
         tab = next
+        refreshPreview()
         when (next) {
             Tab.UNLOCK -> target = Target.Indicator
-            Tab.ITEMS -> if (target !is Target.Element) theme.elements.lastOrNull()?.let { target = Target.Element(it.id) }
+            Tab.ITEMS -> {
+                val visible = screenElements()
+                if (visible.none { it.id == (target as? Target.Element)?.id }) visible.lastOrNull()?.let { target = Target.Element(it.id) }
+            }
             else -> Unit
         }
         buildTabs()
         buildPanel(resetScroll = true)
+        showPreview()
+    }
+
+    private fun showPreview() {
+        val visible = tab != Tab.THEME
+        if ((container.visibility == View.VISIBLE) == visible) return
+        container.visibility = if (visible) View.VISIBLE else View.GONE
+        if (visible) container.post { layoutPreview() }
     }
 
     private fun nextElement() {
-        val elements = theme.elements
+        val elements = screenElements()
         if (elements.isEmpty()) {
             switchTab(Tab.ITEMS)
             return
@@ -142,6 +170,13 @@ class ThemeEditorActivity : Activity() {
     }
 
     private fun select(next: Target) {
+        if (next is Target.Element) {
+            val element = theme.elements.firstOrNull { it.id == next.id }
+            if (element != null && theme.home.enabled && (if (editingHome) !element.onHome else !element.onLock)) {
+                editingHome = !editingHome
+                refreshPreview()
+            }
+        }
         val nextTab = if (next is Target.Element) Tab.ITEMS else Tab.UNLOCK
         if (next == target && nextTab == tab) return
         val tabChanged = nextTab != tab
@@ -149,6 +184,7 @@ class ThemeEditorActivity : Activity() {
         tab = nextTab
         if (tabChanged) buildTabs()
         buildPanel(resetScroll = tabChanged)
+        if (tabChanged) showPreview()
     }
 
     private fun buildTabs() {
@@ -177,6 +213,7 @@ class ThemeEditorActivity : Activity() {
 
     private fun refreshPreview() {
         preview.applyAppearance()
+        if (transition == null) preview.setPreviewStage(if (homeView) 0f else 1f)
         preview.setPreviewState(previewPresses)
         frame.invalidate()
         preview.post(::keepOnScreen)
@@ -210,11 +247,21 @@ class ThemeEditorActivity : Activity() {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 container.parent?.requestDisallowInterceptTouchEvent(true)
+                if (tab == Tab.SCREEN) {
+                    dragStart = lx to ly
+                    return true
+                }
                 hitTest(lx, ly)?.let { select(it) }
                 dragStart = lx to ly
                 dragOrigin = centerOf(target)
             }
             MotionEvent.ACTION_MOVE -> {
+                if (tab == Tab.SCREEN) {
+                    val start = dragStart ?: return true
+                    panBackground(lx - start.first, ly - start.second)
+                    dragStart = lx to ly
+                    return true
+                }
                 val start = dragStart ?: return true
                 val origin = dragOrigin ?: return true
                 dragTo(origin.first + (lx - start.first) / screenW, origin.second + (ly - start.second) / screenH)
@@ -232,6 +279,7 @@ class ThemeEditorActivity : Activity() {
 
     private fun hitTest(x: Float, y: Float): Target? {
         preview.findViewById<ThemeElementsView>(R.id.theme_elements).elementAt(x, y)?.let { return Target.Element(it) }
+        if (homeView) return null
         val rect = indicatorRect() ?: return null
         return if (rect.contains(x.toInt(), y.toInt())) Target.Indicator else null
     }
@@ -247,7 +295,17 @@ class ThemeEditorActivity : Activity() {
 
     private fun centerOf(t: Target): Pair<Float, Float> = when (t) {
         Target.Indicator -> Prefs.dotCenterX(this) to Prefs.dotCenterY(this)
-        is Target.Element -> theme.elements.firstOrNull { it.id == t.id }?.let { it.x to it.y } ?: (0.5f to 0.5f)
+        is Target.Element -> theme.elements.firstOrNull { it.id == t.id }?.let {
+            if (editsHomePlacement(it)) (it.homeX ?: it.x) to (it.homeY ?: it.y) else it.x to it.y
+        } ?: (0.5f to 0.5f)
+    }
+
+    private fun editsHomePlacement(element: ThemeElement) = homeView && element.screen == ThemeElement.SCREEN_BOTH
+
+    private fun screenElements(): List<ThemeElement> = when {
+        !theme.home.enabled -> theme.elements
+        editingHome -> theme.elements.filter { it.onHome }
+        else -> theme.elements.filter { it.onLock }
     }
 
     private fun halfExtent(t: Target): Pair<Float, Float> {
@@ -261,13 +319,15 @@ class ThemeEditorActivity : Activity() {
                 Prefs.setDotCenter(this, x, y)
                 refreshPreview()
             }
-            is Target.Element -> updateElement(t.id) { it.copy(x = x, y = y) }
+            is Target.Element -> updateElement(t.id) {
+                if (editsHomePlacement(it)) it.copy(homeX = x, homeY = y) else it.copy(x = x, y = y)
+            }
         }
     }
 
     private fun clampAxis(value: Float, half: Float) = if (half >= 0.5f) 0.5f else value.coerceIn(half, 1f - half)
 
-    private fun snapAxis(value: Float, half: Float, threshold: Float): Pair<Float, Float?> {
+    private fun snapCandidates(half: Float): List<Pair<Float, Float>> {
         val candidates = mutableListOf(0.5f to 0.5f, EDGE + half to EDGE, 1f - EDGE - half to 1f - EDGE)
         val grid = gridDivisions
         if (grid > 0) {
@@ -278,7 +338,11 @@ class ThemeEditorActivity : Activity() {
                 candidates += line - half to line
             }
         }
-        val best = candidates.minByOrNull { abs(it.first - value) } ?: return value to null
+        return candidates.filter { clampAxis(it.first, half) == it.first }
+    }
+
+    private fun snapAxis(value: Float, half: Float, threshold: Float): Pair<Float, Float?> {
+        val best = snapCandidates(half).minByOrNull { abs(it.first - value) } ?: return value to null
         return if (abs(best.first - value) <= threshold) best.first to best.second else value to null
     }
 
@@ -296,29 +360,85 @@ class ThemeEditorActivity : Activity() {
         setCenter(target, clampAxis(x, hw), clampAxis(y, hh))
     }
 
+    private fun panBackground(dxPx: Float, dyPx: Float) {
+        val (rangeX, rangeY) = LockAppearance.backgroundPanRangePx(preview, this)
+        val x = if (rangeX > 0f) (Prefs.backgroundOffsetX(this) + dxPx / rangeX).coerceIn(-1f, 1f) else Prefs.backgroundOffsetX(this)
+        val y = if (rangeY > 0f) (Prefs.backgroundOffsetY(this) + dyPx / rangeY).coerceIn(-1f, 1f) else Prefs.backgroundOffsetY(this)
+        Prefs.setBackgroundOffset(this, x, y)
+        refreshPreview()
+    }
+
+    private fun zoomBackground(factor: Float) {
+        if (!Prefs.isBackgroundEnabled(this)) return
+        Prefs.setBackgroundScale(this, (Prefs.backgroundScale(this) * factor).coerceIn(0.5f, 3f))
+        refreshPreview()
+        buildPanel()
+    }
+
+    private val placesTarget get() = tab == Tab.UNLOCK || tab == Tab.ITEMS
+
+    private fun scale(factor: Float) {
+        if (tab == Tab.SCREEN) zoomBackground(factor) else if (placesTarget) resizeTarget(factor)
+    }
+
     private fun onPreviewKey(keyCode: Int): Boolean {
+        if (tab != Tab.SCREEN && !placesTarget) return onPreviewSelect(keyCode)
+        if (tab == Tab.SCREEN) {
+            val step = screenW * MOVE_STEP * 4
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> panBackground(-step, 0f)
+                KeyEvent.KEYCODE_DPAD_RIGHT -> panBackground(step, 0f)
+                KeyEvent.KEYCODE_DPAD_UP -> panBackground(0f, -step)
+                KeyEvent.KEYCODE_DPAD_DOWN -> panBackground(0f, step)
+                else -> return onPreviewSelect(keyCode)
+            }
+            return true
+        }
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> nudge(-1, 0)
             KeyEvent.KEYCODE_DPAD_RIGHT -> nudge(1, 0)
             KeyEvent.KEYCODE_DPAD_UP -> nudge(0, -1)
             KeyEvent.KEYCODE_DPAD_DOWN -> nudge(0, 1)
-            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
-                findViewById<LinearLayout>(R.id.editor_panel).requestFocus()
-            else -> return false
+            else -> return onPreviewSelect(keyCode)
         }
         return true
+    }
+
+    private fun onPreviewSelect(keyCode: Int): Boolean = when (keyCode) {
+        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
+            findViewById<LinearLayout>(R.id.editor_panel).requestFocus()
+        else -> false
     }
 
     private fun nudge(dx: Int, dy: Int) {
         val (x, y) = centerOf(target)
         val (hw, hh) = halfExtent(target)
-        val grid = gridDivisions
-        fun step(value: Float, dir: Int): Float = when {
-            dir == 0 -> value
-            grid > 0 -> ((value * grid).roundToInt() + dir) / grid.toFloat()
-            else -> value + dir * MOVE_STEP
+        val (nx, gx) = if (dx == 0) x to null else stepAxis(x, hw, dx)
+        val (ny, gy) = if (dy == 0) y to null else stepAxis(y, hh, dy)
+        guideX = gx
+        guideY = gy
+        setCenter(target, clampAxis(nx, hw), clampAxis(ny, hh))
+        frame.removeCallbacks(clearGuides)
+        frame.postDelayed(clearGuides, GUIDE_MS)
+    }
+
+    private val clearGuides = Runnable {
+        if (dragStart == null) {
+            guideX = null
+            guideY = null
+            frame.invalidate()
         }
-        setCenter(target, clampAxis(step(x, dx), hw), clampAxis(step(y, dy), hh))
+    }
+
+    private fun stepAxis(value: Float, half: Float, dir: Int): Pair<Float, Float?> {
+        val grid = gridDivisions
+        val raw = value + dir * MOVE_STEP
+        if (!snapEnabled) {
+            return (if (grid > 0) ((value * grid).roundToInt() + dir) / grid.toFloat() else raw) to null
+        }
+        val ahead = snapCandidates(half).filter { dir * (it.first - value) > MIN_STEP }
+        val next = (if (grid > 0) ahead else ahead.filter { dir * (raw - it.first) >= 0f }).minByOrNull { abs(it.first - value) }
+        return next ?: (raw to null)
     }
 
     private fun anchorTarget(column: Int, row: Int) {
@@ -335,7 +455,9 @@ class ThemeEditorActivity : Activity() {
     private fun resizeTarget(factor: Float) {
         when (val t = target) {
             is Target.Element -> updateElement(t.id, rebuild = true) {
-                it.copy(size = (it.size * factor).coerceIn(ThemeElement.MIN_SIZE, if (it.isImage) ThemeElement.MAX_SIZE else 200f))
+                val range = ThemeEditorSections.sizeRange(it)
+                if (editsHomePlacement(it)) it.copy(homeSize = ((it.homeSize ?: it.size) * factor).coerceIn(range.min, range.max))
+                else it.copy(size = (it.size * factor).coerceIn(range.min, range.max))
             }
             Target.Indicator -> {
                 Prefs.setDotScale(this, (Prefs.dotScale(this) * factor).coerceIn(0.3f, 3f))
@@ -349,9 +471,11 @@ class ThemeEditorActivity : Activity() {
         val focus = if (resetScroll) null else panel.focusPath()
         panel.clear()
         when (tab) {
+            Tab.TEMPLATES -> templatesTab()
             Tab.UNLOCK -> ThemeEditorSections.indicator(this, panel, theme.indicator, sequenceMode, ::positionTools, ::onIndicatorAction)
             Tab.EFFECTS -> ThemeEditorSections.effects(this, panel, theme, ::onEffectsAction)
             Tab.ITEMS -> itemsTab()
+            Tab.SCREEN -> screenTab()
             Tab.THEME -> themeTab()
         }
         panel.restoreFocus(focus)
@@ -361,7 +485,6 @@ class ThemeEditorActivity : Activity() {
 
     private fun positionTools() {
         val (x, y) = centerOf(target)
-        panel.header(getString(R.string.te_position))
         panel.note(getString(R.string.te_move_note))
         panel.anchorPad { column, row -> anchorTarget(column, row) }
         panel.slider(getString(R.string.appearance_dot_x), 0f, 1f, x, { "%.2f".format(it) }) { v ->
@@ -380,24 +503,149 @@ class ThemeEditorActivity : Activity() {
     }
 
     private fun itemsTab() {
-        panel.buttons(
-            getString(R.string.te_add_text) to { addElement(ThemeElement.TYPE_TEXT) },
-            getString(R.string.te_add_clock) to { addElement(ThemeElement.TYPE_CLOCK) },
-            getString(R.string.te_add_date) to { addElement(ThemeElement.TYPE_DATE) },
-            getString(R.string.te_add_battery) to { addElement(ThemeElement.TYPE_BATTERY) },
-            getString(R.string.te_add_image) to { pickImageElement(null) }
-        )
-        val elements = theme.elements
+        homeSection()
+        val elements = screenElements()
+        if (panel.section("items.add", getString(R.string.te_add), elements.isEmpty())) {
+            panel.header(getString(R.string.te_add_group_text))
+            panel.buttons(
+                getString(R.string.te_add_text) to { addElement(ThemeElement.TYPE_TEXT) },
+                getString(R.string.te_add_clock) to { addElement(ThemeElement.TYPE_CLOCK) },
+                getString(R.string.te_add_date) to { addElement(ThemeElement.TYPE_DATE) },
+                getString(R.string.te_add_battery) to { addElement(ThemeElement.TYPE_BATTERY) }
+            )
+            panel.header(getString(R.string.te_add_group_widgets))
+            panel.buttons(
+                getString(R.string.te_add_progress) to { addElement(ThemeElement.TYPE_PROGRESS) },
+                getString(R.string.te_add_music) to { addMusic() },
+                getString(R.string.te_add_bluetooth) to { addBluetooth() }
+            )
+            panel.header(getString(R.string.te_add_group_media))
+            panel.buttons(
+                getString(R.string.te_add_image) to { pickImageElement(null, add = false) },
+                getString(R.string.te_add_shortcut) to { pickApp(null) }
+            )
+        }
         if (elements.isEmpty()) {
             panel.note(getString(R.string.te_no_items))
             return
         }
-        panel.header(getString(R.string.te_items))
+        panel.header(getString(if (homeView) R.string.te_items_home else R.string.te_items))
         val selected = elements.indexOfFirst { (target as? Target.Element)?.id == it.id }
         panel.chips(elements.map(::label), selected) { select(Target.Element(elements[it].id)) }
         elements.getOrNull(selected)?.let {
-            ThemeEditorSections.element(this, panel, it, ::positionTools, ::onElementAction)
+            ThemeEditorSections.element(this, panel, it, theme.home.enabled, importedFonts(), ::positionTools, ::onElementAction)
         }
+    }
+
+    private fun homeSection() {
+        val enabled = theme.home.enabled
+        if (panel.section("items.home", getString(R.string.te_home_screen), summary = getString(if (enabled) R.string.te_on else R.string.te_off))) {
+            panel.checkbox(getString(R.string.te_home_enabled), enabled) { v ->
+                editingHome = v
+                update(rebuild = true) { it.copy(home = it.home.copy(enabled = v)) }
+            }
+            if (!enabled) panel.note(getString(R.string.te_home_note))
+            else {
+                panel.slider(getString(R.string.te_transition_duration), 150f, 3000f, theme.home.durationMs.toFloat(), { "${it.roundToInt()} ms" }) { v ->
+                    update { it.copy(home = it.home.copy(durationMs = v.roundToInt())) }
+                }
+                panel.buttons(getString(R.string.te_play_transition) to { playTransition() })
+            }
+        }
+        if (!enabled) return
+        panel.header(getString(R.string.te_editing_screen))
+        panel.chips(listOf(getString(R.string.te_screen_home), getString(R.string.te_screen_lock)), if (editingHome) 0 else 1) {
+            editingHome = it == 0
+            screenElements().lastOrNull()?.let { element -> target = Target.Element(element.id) }
+            refreshPreview()
+            buildPanel()
+        }
+    }
+
+    private fun playTransition() {
+        transition?.cancel()
+        val forward = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = theme.home.durationMs.toLong()
+            addUpdateListener { preview.setPreviewStage(it.animatedValue as Float) }
+        }
+        val back = android.animation.ValueAnimator.ofFloat(1f, 0f).apply {
+            duration = theme.home.durationMs.toLong()
+            startDelay = TRANSITION_HOLD_MS
+            addUpdateListener { preview.setPreviewStage(it.animatedValue as Float) }
+        }
+        transition = forward
+        forward.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                if (transition !== forward) return
+                transition = back
+                back.addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (transition === back) transition = null
+                        refreshPreview()
+                    }
+                })
+                back.start()
+            }
+        })
+        forward.start()
+    }
+
+    private fun importedFonts(): List<String> =
+        theme.elements.map { it.font }.filter { it.startsWith(ThemeIcon.FILE_PREFIX) }.distinct()
+
+    private fun addMusic() {
+        addElement(ThemeElement.TYPE_TEXT, text = "{artist} — {title}")
+        requestMediaAccess()
+    }
+
+    private fun addBluetooth() {
+        addElement(ThemeElement.TYPE_TEXT, text = "{bt_name} {bt_battery}%")
+        requestBluetoothAccess()
+    }
+
+    private fun requestMediaAccess() {
+        if (ThemeLive.canReadMedia(this)) return
+        AlertDialog.Builder(this)
+            .setMessage(R.string.te_media_access)
+            .setPositiveButton(R.string.te_open_settings) { _, _ ->
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                } catch (_: Exception) {
+                    toast(R.string.te_picker_missing)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun requestBluetoothAccess() {
+        if (ThemeLive.canReadBluetooth(this)) return
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), BLUETOOTH_REQUEST)
+        }
+    }
+
+    private fun pickApp(id: Long?) {
+        val pm = packageManager
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = pm.queryIntentActivities(launcher, 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .filter { it.first != packageName }
+            .distinctBy { it.first }
+            .sortedBy { it.second.lowercase() }
+        if (apps.isEmpty()) {
+            toast(R.string.te_picker_missing)
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.te_pick_app)
+            .setItems(apps.map { it.second }.toTypedArray()) { _, which ->
+                val app = apps[which].first
+                if (id == null) addElement(ThemeElement.TYPE_SHORTCUT, app = app)
+                else updateElement(id, rebuild = true) { it.copy(app = app) }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun themeTab() {
@@ -410,23 +658,102 @@ class ThemeEditorActivity : Activity() {
         )
     }
 
-    private fun label(element: ThemeElement): String {
-        val type = ThemeEditorSections.typeLabel(this, element.type)
-        return if (element.type == ThemeElement.TYPE_TEXT && element.text.isNotBlank()) "$type · ${element.text.take(14)}" else type
+    private fun templatesTab() {
+        panel.header(getString(R.string.te_templates))
+        panel.note(getString(R.string.te_templates_note))
+        for (template in ThemeTemplates.ALL) {
+            val thumbnail = template.backdrop?.let { painter ->
+                thumbnails.getOrPut(template.name) { ThemeBackdrops.render(painter, THUMB_W, THUMB_H) }
+            }
+            panel.card(getString(template.name), getString(template.description), template.accent, thumbnail) { confirmTemplate(template) }
+        }
     }
 
-    private fun addElement(type: String, image: String = "") {
+    private fun confirmTemplate(template: ThemeTemplates.Template) {
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle(template.name)
+            .setNegativeButton(android.R.string.cancel, null)
+        if (template.backdrop == null) {
+            dialog.setMessage(R.string.te_template_confirm)
+                .setPositiveButton(R.string.te_template_use) { _, _ -> applyTemplate(template, withBackdrop = false) }
+        } else {
+            dialog.setMessage(R.string.te_template_confirm_backdrop)
+                .setPositiveButton(R.string.te_template_use) { _, _ -> applyTemplate(template, withBackdrop = true) }
+            if (Prefs.isBackgroundEnabled(this)) {
+                dialog.setNeutralButton(R.string.te_template_keep_background) { _, _ -> applyTemplate(template, withBackdrop = false) }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun applyTemplate(template: ThemeTemplates.Template, withBackdrop: Boolean) {
+        transition?.cancel()
+        editingHome = false
+        target = Target.Indicator
+        update(rebuild = true) { ThemeTemplates.apply(this, template, it) }
+        val painter = template.backdrop
+        if (withBackdrop && painter != null) {
+            val metrics = resources.displayMetrics
+            val width = maxOf(metrics.widthPixels, metrics.heightPixels)
+            val height = minOf(metrics.widthPixels, metrics.heightPixels)
+            BackgroundMedia.useBitmap(this, ThemeBackdrops.render(painter, width, height)) {
+                refreshPreview()
+                buildPanel()
+            }
+        } else if (template.name == R.string.tpl_picture && !Prefs.isBackgroundEnabled(this)) {
+            toast(R.string.te_picture_hint)
+        }
+    }
+
+    private fun screenTab() {
+        val changed: (Boolean) -> Unit = { rebuild ->
+            refreshPreview()
+            if (rebuild) buildPanel()
+        }
+        ScreenSections.background(this, panel, { openDocument(PICK_BACKGROUND, "image/*", "video/*") }, changed)
+        ScreenSections.topBar(this, panel, changed)
+    }
+
+    private fun usedColors(): List<Int> = listOf(
+        Prefs.dotActiveColor(this),
+        Prefs.dotInactiveColor(this),
+        Prefs.topBarBackgroundColor(this),
+        Prefs.topBarTextColor(this),
+        theme.indicator.labelColor,
+        theme.ripple.color,
+        theme.particles.color
+    ) + theme.elements.flatMap { listOf(it.color, it.color2) }
+
+    private fun label(element: ThemeElement): String {
+        val type = ThemeEditorSections.typeLabel(this, element.type)
+        return when {
+            element.type == ThemeElement.TYPE_TEXT && element.text.isNotBlank() -> "$type · ${element.text.take(14)}"
+            element.type == ThemeElement.TYPE_SHORTCUT -> ThemeEditorSections.appName(this, element.app) ?: type
+            else -> type
+        }
+    }
+
+    private fun addElement(type: String, images: List<String> = emptyList(), app: String = "", text: String = "") {
         val element = ThemeElement(
             type = type,
-            image = image,
+            images = images,
+            app = app,
+            text = text,
             y = 0.2f + 0.08f * (theme.elements.size % 6),
+            screen = if (homeView) ThemeElement.SCREEN_HOME else ThemeElement.SCREEN_LOCK,
             size = when (type) {
                 ThemeElement.TYPE_CLOCK -> 72f
                 ThemeElement.TYPE_IMAGE -> 120f
+                ThemeElement.TYPE_PROGRESS -> 220f
+                ThemeElement.TYPE_SHORTCUT -> 56f
                 else -> 28f
             }
         )
         target = Target.Element(element.id)
+        if (tab != Tab.ITEMS) {
+            tab = Tab.ITEMS
+            buildTabs()
+        }
         update(rebuild = true) { it.copy(elements = it.elements + element) }
     }
 
@@ -444,12 +771,13 @@ class ThemeEditorActivity : Activity() {
         when (action) {
             is ThemeEditorSections.IndicatorAction.Change -> updateIndicator(action.rebuild, action.change)
             is ThemeEditorSections.IndicatorAction.Shape -> updateIndicator { ind ->
-                val icon = ThemeIcon(action.shape)
+                val existing = (ind.idle + ind.pressed + ind.done).firstOrNull { it.source == action.shape }
+                val icon = existing ?: ThemeIcon(action.shape)
                 ind.withState(action.state, if (sequenceMode) (ind.state(action.state) + icon).takeLast(IndicatorTheme.MAX_COUNT) else listOf(icon))
             }
             is ThemeEditorSections.IndicatorAction.PickImage -> {
                 pendingIconState = action.state
-                openDocument(PICK_ICON, "image/*")
+                openDocument(PICK_ICON, "image/*", multiple = sequenceMode)
             }
             is ThemeEditorSections.IndicatorAction.Sequence -> {
                 sequenceMode = action.enabled
@@ -459,7 +787,39 @@ class ThemeEditorActivity : Activity() {
                 refreshPreview()
                 if (action.rebuild) buildPanel()
             }
+            is ThemeEditorSections.IndicatorAction.Preset -> applyPreset(action.preset)
         }
+    }
+
+    private fun applyPreset(preset: Int) {
+        val count = theme.indicator.count
+        val calm = preset == ThemeEditorSections.PRESET_CALM
+        Prefs.setDotActiveColor(this, 0xFFFFFFFF.toInt())
+        Prefs.setDotInactiveColor(this, if (calm) 0xCCFFFFFF.toInt() else 0x55FFFFFF)
+        Prefs.setDotScale(this, if (calm) 1.6f else 1.2f)
+        val indicator = when (preset) {
+            ThemeEditorSections.PRESET_CALM -> IndicatorTheme(
+                count = count, single = true, label = "A", labelColor = 0xFF000000.toInt(),
+                pressAnimation = IndicatorTheme.PRESS_POP_BOUNCE, idleAnimation = IndicatorTheme.IDLE_BREATHE
+            )
+            ThemeEditorSections.PRESET_PICTURE -> IndicatorTheme(count = 1, visible = false)
+            ThemeEditorSections.PRESET_HEARTS -> IndicatorTheme(
+                count = count, idle = listOf(ThemeIcon(ThemeShapes.HEART)), pressed = listOf(ThemeIcon(ThemeShapes.HEART)),
+                pressAnimation = IndicatorTheme.PRESS_HEARTBEAT, idleAnimation = IndicatorTheme.IDLE_WAVE
+            )
+            ThemeEditorSections.PRESET_PIXEL -> IndicatorTheme(
+                count = count, idle = listOf(ThemeIcon(ThemeShapes.SQUARE)), pressed = listOf(ThemeIcon(ThemeShapes.SQUARE)),
+                pressAnimation = IndicatorTheme.PRESS_DROP
+            )
+            else -> IndicatorTheme(count = count)
+        }
+        val ripple = if (calm) {
+            RippleTheme(ambient = true, enabled = true, origin = RippleTheme.ORIGIN_INDICATOR, color = 0x66FFFFFF, durationMs = 900, size = 0.25f)
+        } else {
+            theme.ripple.copy(ambient = false)
+        }
+        update(rebuild = true) { it.copy(indicator = indicator, ripple = ripple) }
+        if (preset == ThemeEditorSections.PRESET_PICTURE && !Prefs.isBackgroundEnabled(this)) toast(R.string.te_picture_hint)
     }
 
     private fun onEffectsAction(action: ThemeEditorSections.EffectsAction) {
@@ -480,7 +840,10 @@ class ThemeEditorActivity : Activity() {
                 pendingFontElement = action.id
                 openDocument(PICK_FONT, "*/*")
             }
-            is ThemeEditorSections.ElementAction.PickImage -> pickImageElement(action.id)
+            is ThemeEditorSections.ElementAction.PickImage -> pickImageElement(action.id, action.add)
+            is ThemeEditorSections.ElementAction.PickApp -> pickApp(action.id)
+            ThemeEditorSections.ElementAction.MediaAccess -> requestMediaAccess()
+            ThemeEditorSections.ElementAction.BluetoothAccess -> requestBluetoothAccess()
             is ThemeEditorSections.ElementAction.Layer -> update(rebuild = true) { t ->
                 val list = t.elements.toMutableList()
                 val from = list.indexOfFirst { it.id == action.id }
@@ -495,15 +858,16 @@ class ThemeEditorActivity : Activity() {
             }
             is ThemeEditorSections.ElementAction.Delete -> {
                 val remaining = theme.elements.filterNot { it.id == action.id }
-                target = remaining.lastOrNull()?.let { Target.Element(it.id) } ?: Target.Indicator
+                target = screenElements().lastOrNull { it.id != action.id }?.let { Target.Element(it.id) } ?: Target.Indicator
                 update(rebuild = true) { it.copy(elements = remaining) }
             }
         }
     }
 
-    private fun pickImageElement(id: Long?) {
+    private fun pickImageElement(id: Long?, add: Boolean) {
         pendingImageElement = id ?: NEW_ELEMENT
-        openDocument(PICK_ELEMENT_IMAGE, "image/*")
+        pendingImageAdd = add
+        openDocument(PICK_ELEMENT_IMAGE, "image/*", multiple = id == null || add)
     }
 
     private fun confirmReset() {
@@ -520,9 +884,10 @@ class ThemeEditorActivity : Activity() {
         update(rebuild = true) { LockTheme() }
     }
 
-    private fun openDocument(request: Int, vararg mimes: String) {
+    private fun openDocument(request: Int, vararg mimes: String, multiple: Boolean = false) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
+            if (multiple) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             type = if (mimes.size == 1) mimes[0] else "*/*"
             if (mimes.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, mimes)
         }
@@ -548,13 +913,23 @@ class ThemeEditorActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        val uri = data?.data
-        if (resultCode != RESULT_OK || uri == null) return
+        if (resultCode != RESULT_OK || data == null) return
+        val uris = data.clipData?.let { clip -> (0 until clip.itemCount).map { clip.getItemAt(it).uri } }
+            ?: listOfNotNull(data.data)
+        val uri = uris.firstOrNull() ?: return
         when (requestCode) {
-            PICK_ICON -> pendingIconState?.let { state -> importIcon(uri, state) }
-            PICK_ELEMENT_IMAGE -> pendingImageElement?.let { id -> importElementImage(uri, id) }
+            PICK_ICON -> pendingIconState?.let { state -> importIcons(uris, state) }
+            PICK_ELEMENT_IMAGE -> pendingImageElement?.let { id -> importElementImages(uris.take(ThemeElement.MAX_IMAGES), id) }
             PICK_FONT -> pendingFontElement?.let { id -> importFont(uri, id) }
             PICK_SOUND -> pendingSoundSlot?.let { slot -> importSound(uri, slot) }
+            PICK_BACKGROUND -> {
+                toast(R.string.appearance_processing)
+                BackgroundMedia.import(this, uri) { ok ->
+                    if (!ok) toast(R.string.appearance_import_failed)
+                    refreshPreview()
+                    if (tab == Tab.SCREEN) buildPanel()
+                }
+            }
             EXPORT_THEME -> background({ ThemeArchive.export(this, uri) }) { ok ->
                 toast(if (ok) R.string.te_exported else R.string.te_export_failed)
             }
@@ -572,24 +947,34 @@ class ThemeEditorActivity : Activity() {
         }
     }
 
-    private fun importIcon(uri: Uri, state: String) = background({ saveImage(uri, ICON_MAX_PX) }) { name ->
-        if (name == null) {
+    private fun importIcons(uris: List<Uri>, state: String) = background({ uris.take(IndicatorTheme.MAX_COUNT).mapNotNull { saveImage(it, ICON_MAX_PX) } }) { names ->
+        if (names.isEmpty()) {
             toast(R.string.appearance_import_failed)
             return@background
         }
         updateIndicator { ind ->
-            val icon = ThemeIcon(ThemeIcon.FILE_PREFIX + name, tint = false)
-            ind.withState(state, if (sequenceMode) (ind.state(state) + icon).takeLast(IndicatorTheme.MAX_COUNT) else listOf(icon))
+            val icons = names.map { ThemeIcon(ThemeIcon.FILE_PREFIX + it, tint = false) }
+            ind.withState(state, if (sequenceMode) (ind.state(state) + icons).takeLast(IndicatorTheme.MAX_COUNT) else icons)
         }
     }
 
-    private fun importElementImage(uri: Uri, id: Long) = background({ saveImage(uri, ELEMENT_IMAGE_MAX_PX) }) { name ->
-        if (name == null) {
+    private fun importElementImages(uris: List<Uri>, id: Long) = background({ uris.mapNotNull { saveImage(it, ELEMENT_IMAGE_MAX_PX) } }) { names ->
+        if (names.isEmpty()) {
             toast(R.string.appearance_import_failed)
             return@background
         }
-        if (id == NEW_ELEMENT) addElement(ThemeElement.TYPE_IMAGE, name)
-        else updateElement(id, rebuild = true) { it.copy(image = name) }
+        when {
+            id == NEW_ELEMENT -> addElement(ThemeElement.TYPE_IMAGE, names).also {
+                if (names.size > 1) updateElement((target as Target.Element).id, rebuild = true) { it.copy(cycle = true) }
+            }
+            pendingImageAdd -> updateElement(id, rebuild = true) { it.copy(images = (it.images + names).take(ThemeElement.MAX_IMAGES)) }
+            else -> updateElement(id, rebuild = true) { it.copy(images = names) }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == BLUETOOTH_REQUEST) refreshPreview()
     }
 
     private fun saveImage(uri: Uri, maxPx: Int): String? = try {
@@ -601,7 +986,7 @@ class ThemeEditorActivity : Activity() {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         }
         bitmap?.let {
-            val name = "image_${System.currentTimeMillis()}.png"
+            val name = "image_${System.nanoTime()}.png"
             LockTheme.assetFile(this, name).outputStream().use { out -> it.compress(Bitmap.CompressFormat.PNG, 100, out) }
             it.recycle()
             name
@@ -691,7 +1076,7 @@ class ThemeEditorActivity : Activity() {
             val top = preview.translationY
             val w = screenW * previewScale
             val h = screenH * previewScale
-            val grid = gridDivisions
+            val grid = if (tab == Tab.UNLOCK || tab == Tab.ITEMS) gridDivisions else 0
             if (grid > 0) {
                 for (k in 1 until grid) {
                     canvas.drawLine(left + w * k / grid, top, left + w * k / grid, top + h, gridPaint)
@@ -700,7 +1085,8 @@ class ThemeEditorActivity : Activity() {
             }
             guideX?.let { canvas.drawLine(left + w * it, top, left + w * it, top + h, guidePaint) }
             guideY?.let { canvas.drawLine(left, top + h * it, left + w, top + h * it, guidePaint) }
-            val shown = (tab == Tab.UNLOCK && target == Target.Indicator) || (tab == Tab.ITEMS && target is Target.Element)
+            val shown = (tab == Tab.UNLOCK && target == Target.Indicator) ||
+                (tab == Tab.ITEMS && (target as? Target.Element)?.let { t -> screenElements().any { it.id == t.id } } == true)
             if (!shown) return
             val rect = targetRect(target) ?: return
             val pad = 6 * density
@@ -723,8 +1109,13 @@ class ThemeEditorActivity : Activity() {
         private const val PICK_THEME = 14
         private const val EXPORT_THEME = 15
         private const val PICK_ELEMENT_IMAGE = 16
+        private const val PICK_BACKGROUND = 17
         private const val NEW_ELEMENT = -1L
         private const val MOVE_STEP = 0.01f
+        private const val MIN_STEP = 0.0005f
+        private const val GUIDE_MS = 700L
+        private const val TRANSITION_HOLD_MS = 900L
+        private const val BLUETOOTH_REQUEST = 21
         private const val RESIZE_STEP = 1.08f
         private const val EDGE = 0.04f
         private const val SNAP_DP = 10f
@@ -735,6 +1126,9 @@ class ThemeEditorActivity : Activity() {
         private const val EDITOR_PREFS = "theme_editor"
         private const val KEY_SNAP = "snap"
         private const val KEY_GRID = "grid"
+        private const val SECTION_PREFIX = "section."
+        private const val THUMB_W = 224
+        private const val THUMB_H = 126
     }
 }
 

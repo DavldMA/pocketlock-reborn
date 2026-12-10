@@ -46,12 +46,20 @@ class IndicatorView @JvmOverloads constructor(
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val bitmaps = HashMap<String, Bitmap?>()
     private val bounds = RectF()
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+    }
+    private val slots get() = if (theme.single) 1 else theme.count
 
     var countOverride: Int? = null
 
+    val iconSize: Float get() = itemSize
+
     fun configure(base: IndicatorTheme, active: Int, inactive: Int, sizePx: Float, marginPx: Float) {
         val theme = countOverride?.let { base.copy(count = it) } ?: base
-        val resized = theme.count != this.theme.count || theme.layout != this.theme.layout || sizePx != itemSize || marginPx != margin
+        val resized = theme.count != this.theme.count || theme.layout != this.theme.layout || theme.single != this.theme.single ||
+            sizePx != itemSize || marginPx != margin
         if (theme != this.theme) bitmaps.clear()
         this.theme = theme
         activeColor = active
@@ -77,13 +85,13 @@ class IndicatorView @JvmOverloads constructor(
     }
 
     fun centerOf(index: Int): Pair<Float, Float> {
-        val i = index.coerceIn(0, theme.count - 1)
+        val i = index.coerceIn(0, slots - 1)
         if (positions.size < 2 * (i + 1)) return x + width / 2f to y + height / 2f
         return x + positions[2 * i] to y + positions[2 * i + 1]
     }
 
     private fun computePositions() {
-        val n = theme.count
+        val n = slots
         val cell = itemSize + 2 * margin
         val raw = FloatArray(2 * n)
         for (i in 0 until n) {
@@ -138,7 +146,7 @@ class IndicatorView @JvmOverloads constructor(
             minX = minOf(minX, raw[2 * i]); maxX = maxOf(maxX, raw[2 * i])
             minY = minOf(minY, raw[2 * i + 1]); maxY = maxOf(maxY, raw[2 * i + 1])
         }
-        val pad = maxOf(cell / 2f, itemSize * HEADROOM)
+        val pad = maxOf(cell / 2f, itemSize * if (theme.single) SINGLE_HEADROOM else HEADROOM)
         for (i in 0 until n) {
             raw[2 * i] += pad - minX
             raw[2 * i + 1] += pad - minY
@@ -190,7 +198,11 @@ class IndicatorView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (itemSize <= 0f || positions.size < 2 * theme.count) return
+        if (itemSize <= 0f || positions.size < 2 * slots) return
+        if (theme.single) {
+            drawSingle(canvas)
+            return
+        }
         val now = System.currentTimeMillis()
         val pressMs = pressDuration(theme.pressAnimation)
         var animating = false
@@ -213,10 +225,55 @@ class IndicatorView @JvmOverloads constructor(
             canvas.scale(base, base)
             val color = if (active) activeColor else inactiveColor
             drawIcon(canvas, icon, color, alpha)
+            drawLabel(canvas, alpha)
             if (pressing && theme.pressAnimation == IndicatorTheme.PRESS_RING) drawRing(canvas, progress, color)
             canvas.restore()
         }
         if (animating) postInvalidateOnAnimation()
+    }
+
+    private fun drawSingle(canvas: Canvas) {
+        val now = System.currentTimeMillis()
+        val pressMs = pressDuration(theme.pressAnimation)
+        val complete = filled >= theme.count
+        val last = (0 until filled).maxOfOrNull { pressStarts[it] } ?: 0L
+        val progress = ((now - last) / pressMs.toFloat()).coerceIn(0f, 1f)
+        val pressing = filled > 0 && progress < 1f
+        val icon = when {
+            complete -> theme.doneIcon(filled - 1)
+            filled > 0 -> theme.pressedIcon(filled - 1)
+            else -> theme.idleIcon(0)
+        }
+        canvas.save()
+        canvas.translate(positions[0], positions[1])
+        val r = itemSize / 2f * RING_RADIUS
+        stroke.strokeWidth = itemSize * 0.07f
+        stroke.color = withAlpha(inactiveColor, ((inactiveColor ushr 24) * TRACK_ALPHA).toInt())
+        bounds.set(-r, -r, r, r)
+        canvas.drawArc(bounds, 0f, 360f, false, stroke)
+        if (filled > 0) {
+            stroke.color = activeColor
+            val shown = if (pressing) (filled - 1 + easeOut(progress)) else filled.toFloat()
+            canvas.drawArc(bounds, -90f, 360f * shown / theme.count, false, stroke)
+        }
+        var alpha = applyIdle(canvas, 0)
+        if (pressing) alpha *= applyPress(canvas, progress)
+        val color = if (filled > 0) activeColor else inactiveColor
+        drawIcon(canvas, icon, color, alpha)
+        drawLabel(canvas, alpha)
+        if (pressing && theme.pressAnimation == IndicatorTheme.PRESS_RING) drawRing(canvas, progress, color)
+        canvas.restore()
+        if (pressing) postInvalidateOnAnimation()
+    }
+
+    private fun drawLabel(canvas: Canvas, alpha: Float) {
+        val label = theme.label
+        if (label.isEmpty()) return
+        val r = itemSize / 2f
+        labelPaint.textSize = r * (if (label.length == 1) 1.1f else 0.8f)
+        labelPaint.color = withAlpha(theme.labelColor, ((theme.labelColor ushr 24) * alpha).toInt())
+        val metrics = labelPaint.fontMetrics
+        canvas.drawText(label, 0f, -(metrics.ascent + metrics.descent) / 2f, labelPaint)
     }
 
     private fun applyIdle(canvas: Canvas, index: Int): Float {
@@ -363,6 +420,9 @@ class IndicatorView @JvmOverloads constructor(
 
     companion object {
         private const val HEADROOM = 1.1f
+        private const val SINGLE_HEADROOM = 1.5f
+        private const val RING_RADIUS = 1.3f
+        private const val TRACK_ALPHA = 0.3f
         private const val INACTIVE_SCALE = 0.8f
         private const val PRESS_MS = 420L
         private const val IDLE_PERIOD_MS = 2400L
