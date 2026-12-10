@@ -2,9 +2,9 @@ package pl.iskri.pocketlock
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
-import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.drawable.Animatable
 import android.os.Build
 import android.os.PowerManager
@@ -17,7 +17,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.view.animation.AccelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 
@@ -44,6 +43,11 @@ class LockOverlayView @JvmOverloads constructor(
     private var pendingApp: String? = null
     private var exitStarted = false
     private var exitFinished = false
+    private var exitStyle: String? = null
+    private var exitProgress = 0f
+    private var exitCenter = 0f to 0f
+    private var exitAnimator: ValueAnimator? = null
+    private var exitBackground: android.graphics.drawable.Drawable? = null
     private var screenOn = true
     private val sounds = ThemeSounds(context)
     private val buttonInput = ButtonInput { keyCode, fromAxis -> onButton(keyCode, fromAxis) }
@@ -375,76 +379,66 @@ class LockOverlayView @JvmOverloads constructor(
         // removed mid-animation).
         val duration = Prefs.animationDuration(context).toLong()
         postDelayed({ finishExit(onEnd) }, duration + FALLBACK_EXTRA_MS)
-        when (Prefs.animationType(context)) {
-            Prefs.ANIMATION_FADE -> playFadeExit(onEnd, duration)
-            Prefs.ANIMATION_ZOOM_OUT -> playZoomExit(onEnd, ZOOM_OUT_SCALE, duration)
-            Prefs.ANIMATION_ZOOM_IN -> playZoomExit(onEnd, ZOOM_IN_SCALE, duration)
-            Prefs.ANIMATION_FADE_SLIDE -> playFadeSlideExit(onEnd, duration)
-            Prefs.ANIMATION_SLIDE_UP -> playSlideExit(onEnd, up = true, duration = duration)
-            else -> playSlideExit(onEnd, up = false, duration = duration)
+        runExit(Prefs.animationType(context), duration) {
+            alpha = 0f
+            // Let the final (invisible) frame be drawn before the window is removed.
+            postOnAnimation { finishExit(onEnd) }
         }
     }
 
-    private fun exitDistance(): Float =
-        if (height > 0) height.toFloat() else resources.displayMetrics.heightPixels.toFloat()
-
-    private fun playSlideExit(onEnd: () -> Unit, up: Boolean, duration: Long) {
-        val distance = exitDistance()
-        // Fade out during the last part of the slide, so that even if a final frame is drawn
-        // late (busy device) it is fully transparent.
-        val fadeDuration = (duration / 3).coerceAtLeast(1L)
-        ObjectAnimator.ofFloat(this, "alpha", 1f, 0f).apply {
-            startDelay = duration - fadeDuration
-            this.duration = fadeDuration
-        }.start()
-        animate()
-            .translationY(if (up) -distance else distance)
-            .setDuration(duration)
-            .setInterpolator(AccelerateInterpolator(1.7f))
-            .withEndAction {
-                alpha = 0f
-                // Let the final (invisible) frame be drawn before the window is removed.
-                postOnAnimation { finishExit(onEnd) }
-            }
-            .start()
+    fun previewExit() {
+        if (exitStyle != null) return
+        runExit(Prefs.animationType(context), Prefs.animationDuration(context).toLong()) {
+            postDelayed(::resetExit, PREVIEW_HOLD_MS)
+        }
     }
 
-    private fun playFadeSlideExit(onEnd: () -> Unit, duration: Long) {
-        // Fade over the whole slide instead of only its last part.
-        ObjectAnimator.ofFloat(this, "alpha", 1f, 0f).apply {
+    private fun runExit(style: String, duration: Long, done: () -> Unit) {
+        exitBackground = background
+        background = null
+        exitCenter = exitOrigin()
+        exitStyle = style
+        exitAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             this.duration = duration
-        }.start()
-        animate()
-            .translationY(exitDistance())
-            .setDuration(duration)
-            .setInterpolator(AccelerateInterpolator(1.7f))
-            .withEndAction {
-                alpha = 0f
-                postOnAnimation { finishExit(onEnd) }
+            addUpdateListener {
+                exitProgress = it.animatedValue as Float
+                alpha = ExitAnimations.alpha(style, exitProgress)
+                invalidate()
             }
-            .start()
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (exitStyle != null) done()
+                }
+            })
+            start()
+        }
     }
 
-    private fun playFadeExit(onEnd: () -> Unit, duration: Long) {
-        animate()
-            .alpha(0f)
-            .setDuration(duration)
-            .withEndAction { postOnAnimation { finishExit(onEnd) } }
-            .start()
+    private fun resetExit() {
+        exitAnimator?.cancel()
+        exitAnimator = null
+        exitStyle = null
+        exitProgress = 0f
+        alpha = 1f
+        background = exitBackground
+        invalidate()
     }
 
-    private fun playZoomExit(onEnd: () -> Unit, targetScale: Float, duration: Long) {
-        animate()
-            .scaleX(targetScale)
-            .scaleY(targetScale)
-            .alpha(0f)
-            .setDuration(duration)
-            .setInterpolator(AccelerateInterpolator(1.2f))
-            .withEndAction {
-                alpha = 0f
-                postOnAnimation { finishExit(onEnd) }
-            }
-            .start()
+    private fun exitOrigin(): Pair<Float, Float> =
+        if (indicator.visibility == View.VISIBLE && indicator.width > 0) {
+            indicator.x + indicator.width / 2f to indicator.y + indicator.height / 2f
+        } else {
+            Prefs.dotCenterX(context) * width to Prefs.dotCenterY(context) * height
+        }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        val style = exitStyle ?: return super.dispatchDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        ExitAnimations.draw(canvas, style, exitProgress, w, h, exitCenter.first, exitCenter.second) {
+            if (exitBackground != null) it.drawRect(0f, 0f, w, h, ExitAnimations.BACKDROP)
+            super.dispatchDraw(it)
+        }
     }
 
     private fun finishExit(onEnd: () -> Unit) {
@@ -521,8 +515,7 @@ class LockOverlayView @JvmOverloads constructor(
     companion object {
         private const val BOTTOM_ORIGIN = 0.9f
         private const val AMBIENT_SCALE = 1.5f
-        private const val ZOOM_OUT_SCALE = 0.85f
-        private const val ZOOM_IN_SCALE = 1.15f
+        private const val PREVIEW_HOLD_MS = 450L
         private const val FALLBACK_EXTRA_MS = 200L
         private const val REJECT_RESET_MS = 420L
 

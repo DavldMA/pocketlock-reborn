@@ -37,6 +37,7 @@ object ThemeEditorSections {
         class Change(val rebuild: Boolean, val change: (LockTheme) -> LockTheme) : EffectsAction()
         class PickSound(val slot: String) : EffectsAction()
         object Test : EffectsAction()
+        object PlayExit : EffectsAction()
     }
 
     sealed class ElementAction {
@@ -347,22 +348,17 @@ object ThemeEditorSections {
             soundSlot(context, panel, s(R.string.te_sound_wrong), SLOT_WRONG, theme.sounds.wrong, act)
         }
 
-        val animations = listOf(
-            Prefs.ANIMATION_SLIDE_DOWN to R.string.animation_slide_down,
-            Prefs.ANIMATION_SLIDE_UP to R.string.animation_slide_up,
-            Prefs.ANIMATION_FADE to R.string.animation_fade,
-            Prefs.ANIMATION_ZOOM_OUT to R.string.animation_zoom_out,
-            Prefs.ANIMATION_ZOOM_IN to R.string.animation_zoom_in,
-            Prefs.ANIMATION_FADE_SLIDE to R.string.animation_fade_slide
-        )
+        val animations = ExitAnimations.ALL
         val currentAnimation = animations.indexOfFirst { it.first == Prefs.animationType(context) }
         if (panel.section("effects.exit", s(R.string.te_exit_animation), summary = animations.getOrNull(currentAnimation)?.let { s(it.second) })) {
             panel.spinner(s(R.string.animation_type_label), animations.map { s(it.second) }, currentAnimation) {
                 Prefs.setAnimationType(context, animations[it].first)
+                act(EffectsAction.PlayExit)
             }
             panel.slider(s(R.string.animation_duration_label), 100f, 1500f, Prefs.animationDuration(context).toFloat(), { "${it.roundToInt()} ms" }) {
                 Prefs.setAnimationDuration(context, it.roundToInt())
             }
+            panel.buttons(s(R.string.te_play_exit) to { act(EffectsAction.PlayExit) })
         }
     }
 

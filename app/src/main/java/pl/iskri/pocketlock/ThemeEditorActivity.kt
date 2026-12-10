@@ -830,6 +830,7 @@ class ThemeEditorActivity : Activity() {
                 openDocument(PICK_SOUND, "audio/*")
             }
             ThemeEditorSections.EffectsAction.Test -> testPress()
+            ThemeEditorSections.EffectsAction.PlayExit -> preview.previewExit()
         }
     }
 

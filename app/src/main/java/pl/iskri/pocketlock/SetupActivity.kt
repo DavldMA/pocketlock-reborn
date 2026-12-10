@@ -39,15 +39,7 @@ class SetupActivity : Activity() {
     private val screenTimeoutValues = intArrayOf(5, 10, 15, 30, 60, 120, 0)
     private val lockDelayValues = intArrayOf(0, 5, 15, 30, 60, 120, 300, 600)
 
-    // Values of the "Unlock animation" spinner.
-    private val animationValues = arrayOf(
-        Prefs.ANIMATION_SLIDE_DOWN,
-        Prefs.ANIMATION_SLIDE_UP,
-        Prefs.ANIMATION_FADE,
-        Prefs.ANIMATION_ZOOM_OUT,
-        Prefs.ANIMATION_ZOOM_IN,
-        Prefs.ANIMATION_FADE_SLIDE
-    )
+    private val animationValues = ExitAnimations.ALL.map { it.first }
 
     // Values of the "Animation duration" spinner, in milliseconds.
     private val animationDurationValues = intArrayOf(150, 250, 350, 500, 750)
@@ -193,16 +185,7 @@ class SetupActivity : Activity() {
         }
 
         val animationSpinner = findViewById<Spinner>(R.id.spAnimation)
-        val animationLabels = animationValues.map { value ->
-            when (value) {
-                Prefs.ANIMATION_SLIDE_UP -> getString(R.string.animation_slide_up)
-                Prefs.ANIMATION_FADE -> getString(R.string.animation_fade)
-                Prefs.ANIMATION_ZOOM_OUT -> getString(R.string.animation_zoom_out)
-                Prefs.ANIMATION_ZOOM_IN -> getString(R.string.animation_zoom_in)
-                Prefs.ANIMATION_FADE_SLIDE -> getString(R.string.animation_fade_slide)
-                else -> getString(R.string.animation_slide_down)
-            }
-        }
+        val animationLabels = ExitAnimations.ALL.map { getString(it.second) }
         animationSpinner.adapter =
             ArrayAdapter(this, R.layout.spinner_item, animationLabels).apply {
                 setDropDownViewResource(R.layout.spinner_dropdown_item)
@@ -232,9 +215,8 @@ class SetupActivity : Activity() {
                 setDropDownViewResource(R.layout.spinner_dropdown_item)
             }
         val durationIndex = animationDurationValues.indexOf(Prefs.animationDuration(this))
-        durationSpinner.setSelection(
-            if (durationIndex >= 0) durationIndex else animationDurationValues.indexOf(350)
-        )
+        var shownDuration = if (durationIndex >= 0) durationIndex else animationDurationValues.indexOf(350)
+        durationSpinner.setSelection(shownDuration)
         durationSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(
                 parent: AdapterView<*>?,
@@ -242,6 +224,8 @@ class SetupActivity : Activity() {
                 position: Int,
                 id: Long
             ) {
+                if (position == shownDuration) return
+                shownDuration = position
                 Prefs.setAnimationDuration(this@SetupActivity, animationDurationValues[position])
             }
 

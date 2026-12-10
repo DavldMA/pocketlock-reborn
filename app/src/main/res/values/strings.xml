@@ -241,7 +241,7 @@
     <string name="te_tab_templates">Templates</string>
     <string name="te_tab_unlock">Unlock</string>
     <string name="te_templates">Ready-made themes</string>
-    <string name="te_templates_note">Pick one to start from, then tweak anything in the other tabs. Each comes with its own background, and your sounds are kept.</string>
+    <string name="te_templates_note">Pick one to start from, then tweak anything in the other tabs. Each comes with its own background and unlock animation, and your sounds are kept.</string>
     <string name="te_template_confirm">This replaces your current items, indicator and effects with this template. Your background and sounds stay.</string>
     <string name="te_template_use">Use template</string>
     <string name="te_template_confirm_backdrop">This replaces your current items, indicator, effects and background with this template. Your sounds stay.</string>
@@ -441,4 +441,9 @@
     <string name="te_tab_screen">Screen</string>
     <string name="te_lock_style">Lock style</string>
     <string name="te_picture_hint">Pick a background picture in Theme → Background.</string>
+    <string name="animation_iris">Circle close</string>
+    <string name="animation_split">Doors open</string>
+    <string name="animation_crt">TV switch-off</string>
+    <string name="animation_shrink">Shrink into the dots</string>
+    <string name="te_play_exit">Play exit</string>
 </resources>

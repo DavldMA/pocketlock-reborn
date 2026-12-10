@@ -10,8 +10,11 @@ object ThemeTemplates {
         val accent: Int,
         val dots: Dots,
         val backdrop: ThemeBackdrops.Painter?,
+        val exit: Exit,
         val build: (sounds: SoundTheme) -> LockTheme
     )
+
+    class Exit(val style: String, val duration: Int)
 
     class Dots(
         val active: Int,
@@ -31,7 +34,7 @@ object ThemeTemplates {
     private const val MINT = 0xFF4CD99A.toInt()
 
     val ALL: List<Template> = listOf(
-        Template(R.string.tpl_classic, R.string.tpl_classic_desc, 0xFF9D7BFF.toInt(), Dots(WHITE, 0x55FFFFFF, 1.2f), ThemeBackdrops.AURORA) { sounds ->
+        Template(R.string.tpl_classic, R.string.tpl_classic_desc, 0xFF9D7BFF.toInt(), Dots(WHITE, 0x55FFFFFF, 1.2f), ThemeBackdrops.AURORA, Exit(Prefs.ANIMATION_FADE_SLIDE, 450)) { sounds ->
             LockTheme(
                 sounds = sounds,
                 elements = items(
@@ -40,7 +43,7 @@ object ThemeTemplates {
                 )
             )
         },
-        Template(R.string.tpl_calm, R.string.tpl_calm_desc, 0xFF8FD3FF.toInt(), Dots(WHITE, 0xCCFFFFFF.toInt(), 1.6f, y = 0.68f), ThemeBackdrops.DUSK) { sounds ->
+        Template(R.string.tpl_calm, R.string.tpl_calm_desc, 0xFF8FD3FF.toInt(), Dots(WHITE, 0xCCFFFFFF.toInt(), 1.6f, y = 0.68f), ThemeBackdrops.DUSK, Exit(Prefs.ANIMATION_SLIDE_UP, 450)) { sounds ->
             LockTheme(
                 indicator = IndicatorTheme(
                     single = true, label = "A",
@@ -65,7 +68,7 @@ object ThemeTemplates {
                 )
             )
         },
-        Template(R.string.tpl_dots, R.string.tpl_dots_desc, NOTHING_RED, Dots(NOTHING_RED, 0x40FFFFFF, 0.8f, y = 0.9f), ThemeBackdrops.DOT_GRID) { sounds ->
+        Template(R.string.tpl_dots, R.string.tpl_dots_desc, NOTHING_RED, Dots(NOTHING_RED, 0x40FFFFFF, 0.8f, y = 0.9f), ThemeBackdrops.DOT_GRID, Exit(Prefs.ANIMATION_SHRINK, 400)) { sounds ->
             LockTheme(
                 indicator = IndicatorTheme(pressAnimation = IndicatorTheme.PRESS_FADE),
                 sounds = sounds,
@@ -86,7 +89,7 @@ object ThemeTemplates {
                 )
             )
         },
-        Template(R.string.tpl_retro, R.string.tpl_retro_desc, GAMEBOY, Dots(GAMEBOY, 0x449BBC0F, 1f, y = 0.8f), ThemeBackdrops.PIXEL_HILLS) { sounds ->
+        Template(R.string.tpl_retro, R.string.tpl_retro_desc, GAMEBOY, Dots(GAMEBOY, 0x449BBC0F, 1f, y = 0.8f), ThemeBackdrops.PIXEL_HILLS, Exit(Prefs.ANIMATION_CRT, 500)) { sounds ->
             LockTheme(
                 indicator = IndicatorTheme(
                     idle = listOf(ThemeIcon(ThemeShapes.SQUARE)), pressed = listOf(ThemeIcon(ThemeShapes.SQUARE)),
@@ -107,7 +110,7 @@ object ThemeTemplates {
                 )
             )
         },
-        Template(R.string.tpl_arcade, R.string.tpl_arcade_desc, AMBER, Dots(AMBER, 0x77FFC400, 1.1f, y = 0.74f), ThemeBackdrops.SYNTHWAVE) { sounds ->
+        Template(R.string.tpl_arcade, R.string.tpl_arcade_desc, AMBER, Dots(AMBER, 0x77FFC400, 1.1f, y = 0.74f), ThemeBackdrops.SYNTHWAVE, Exit(Prefs.ANIMATION_CRT, 550)) { sounds ->
             LockTheme(
                 indicator = IndicatorTheme(
                     idle = listOf(ThemeIcon(ThemeShapes.STAR)), pressed = listOf(ThemeIcon(ThemeShapes.STAR)),
@@ -132,7 +135,7 @@ object ThemeTemplates {
                 )
             )
         },
-        Template(R.string.tpl_dashboard, R.string.tpl_dashboard_desc, MINT, Dots(WHITE, 0x55FFFFFF, 0.9f, x = 0.68f, y = 0.82f), ThemeBackdrops.GLASS) { sounds ->
+        Template(R.string.tpl_dashboard, R.string.tpl_dashboard_desc, MINT, Dots(WHITE, 0x55FFFFFF, 0.9f, x = 0.68f, y = 0.82f), ThemeBackdrops.GLASS, Exit(Prefs.ANIMATION_SPLIT, 500)) { sounds ->
             LockTheme(
                 sounds = sounds,
                 elements = items(
@@ -159,7 +162,7 @@ object ThemeTemplates {
                 )
             )
         },
-        Template(R.string.tpl_mood, R.string.tpl_mood_desc, PINK, Dots(PINK, 0x55FF4F9A, 1.2f, y = 0.82f), ThemeBackdrops.BLOBS) { sounds ->
+        Template(R.string.tpl_mood, R.string.tpl_mood_desc, PINK, Dots(PINK, 0x55FF4F9A, 1.2f, y = 0.82f), ThemeBackdrops.BLOBS, Exit(Prefs.ANIMATION_IRIS, 500)) { sounds ->
             LockTheme(
                 indicator = IndicatorTheme(
                     idle = listOf(ThemeIcon(ThemeShapes.HEART)), pressed = listOf(ThemeIcon(ThemeShapes.HEART)),
@@ -186,7 +189,7 @@ object ThemeTemplates {
                 )
             )
         },
-        Template(R.string.tpl_hearts, R.string.tpl_hearts_desc, 0xFFFF80AB.toInt(), Dots(0xFFFF80AB.toInt(), 0x66FFFFFF, 1.3f, y = 0.78f), ThemeBackdrops.BOKEH) { sounds ->
+        Template(R.string.tpl_hearts, R.string.tpl_hearts_desc, 0xFFFF80AB.toInt(), Dots(0xFFFF80AB.toInt(), 0x66FFFFFF, 1.3f, y = 0.78f), ThemeBackdrops.BOKEH, Exit(Prefs.ANIMATION_IRIS, 600)) { sounds ->
             LockTheme(
                 indicator = IndicatorTheme(
                     idle = listOf(ThemeIcon(ThemeShapes.HEART)), pressed = listOf(ThemeIcon(ThemeShapes.HEART)),
@@ -208,7 +211,7 @@ object ThemeTemplates {
                 )
             )
         },
-        Template(R.string.tpl_picture, R.string.tpl_picture_desc, 0xFFB8B8C4.toInt(), Dots(WHITE, 0x55FFFFFF, 1.2f), null) { sounds ->
+        Template(R.string.tpl_picture, R.string.tpl_picture_desc, 0xFFB8B8C4.toInt(), Dots(WHITE, 0x55FFFFFF, 1.2f), null, Exit(Prefs.ANIMATION_FADE, 350)) { sounds ->
             LockTheme(indicator = IndicatorTheme(count = 1, visible = false), sounds = sounds)
         }
     )
@@ -220,6 +223,8 @@ object ThemeTemplates {
         Prefs.setDotScale(context, template.dots.scale)
         Prefs.setDotSpacing(context, template.dots.spacing)
         Prefs.setDotCenter(context, template.dots.x, template.dots.y)
+        Prefs.setAnimationType(context, template.exit.style)
+        Prefs.setAnimationDuration(context, template.exit.duration)
         return template.build(current.sounds)
     }
 
