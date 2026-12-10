@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.drawable.GradientDrawable
 import android.media.ExifInterface
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -28,6 +29,7 @@ import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import java.io.File
 import kotlin.math.roundToInt
 
 class AppearanceActivity : Activity() {
@@ -218,7 +220,7 @@ class AppearanceActivity : Activity() {
             recreate()
         }
 
-        findViewById<Button>(R.id.btnChooseImage).setOnClickListener { pickImage() }
+        findViewById<Button>(R.id.btnChooseImage).setOnClickListener { pickMedia() }
         findViewById<Button>(R.id.btnRemoveImage).setOnClickListener { removeImage() }
 
         findViewById<Button>(R.id.btnResetBackground).setOnClickListener {
@@ -259,8 +261,8 @@ class AppearanceActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == PICK_IMAGE && resultCode == RESULT_OK) {
-            data?.data?.let { importImage(it) }
+        if (requestCode == PICK_MEDIA && resultCode == RESULT_OK) {
+            data?.data?.let { importMedia(it) }
         }
     }
 
@@ -329,7 +331,7 @@ class AppearanceActivity : Activity() {
     }
 
     private fun refreshPreview() {
-        LockAppearance.apply(preview, this)
+        preview.applyAppearance()
         preview.setPreviewState(1)
         val range = LockAppearance.backgroundPanRangePx(preview, this)
         if (::sbBgX.isInitialized) {
@@ -595,30 +597,40 @@ class AppearanceActivity : Activity() {
     private fun formatValue(value: Float): String =
         if (value >= 10f) value.roundToInt().toString() else "%.2f".format(value)
 
-    private fun pickImage() {
+    private fun pickMedia() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/*"
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
         }
         try {
-            startActivityForResult(intent, PICK_IMAGE)
+            startActivityForResult(intent, PICK_MEDIA)
         } catch (_: Exception) {
             Toast.makeText(this, R.string.appearance_import_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
-    private fun importImage(uri: Uri) {
+    private fun importMedia(uri: Uri) {
         Toast.makeText(this, R.string.appearance_processing, Toast.LENGTH_SHORT).show()
+        val mime = contentResolver.getType(uri).orEmpty()
         Thread {
-            val bitmap = prepareBitmap(uri)
-            val saved = bitmap != null && saveBackground(bitmap)
-            bitmap?.recycle()
+            val type = when {
+                mime.startsWith("video/") -> if (importVideo(uri)) Prefs.BG_VIDEO else null
+                mime == "image/gif" -> if (importGif(uri)) Prefs.BG_GIF else null
+                else -> if (importStill(uri)) Prefs.BG_IMAGE else null
+            }
             runOnUiThread {
-                if (!saved) {
+                if (type == null) {
                     Toast.makeText(this, R.string.appearance_import_failed, Toast.LENGTH_SHORT)
                         .show()
                     return@runOnUiThread
                 }
+                when (type) {
+                    Prefs.BG_IMAGE -> LockAppearance.deleteAnimatedMedia(this)
+                    Prefs.BG_GIF -> LockAppearance.videoFile(this).delete()
+                    else -> LockAppearance.gifFile(this).delete()
+                }
+                Prefs.setBackgroundType(this, type)
                 Prefs.setBackgroundEnabled(this, true)
                 Prefs.setBackgroundScale(this, 1f)
                 Prefs.setBackgroundOffset(this, 0f, 0f)
@@ -626,6 +638,87 @@ class AppearanceActivity : Activity() {
                 refreshPreview()
             }
         }.start()
+    }
+
+    private fun importStill(uri: Uri): Boolean {
+        val bitmap = prepareBitmap(uri) ?: return false
+        val saved = saveBackground(bitmap)
+        bitmap.recycle()
+        return saved
+    }
+
+    private fun importGif(uri: Uri): Boolean {
+        val target = LockAppearance.gifFile(this)
+        if (!copyToFile(uri, target)) return false
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(target.absolutePath, bounds)
+        if (bounds.outWidth > 0 && bounds.outHeight > 0) return true
+        target.delete()
+        return false
+    }
+
+    // first frame saved as the still bg so something shows before the video decodes
+    private fun importVideo(uri: Uri): Boolean {
+        val target = LockAppearance.videoFile(this)
+        val temp = File(target.path + ".tmp")
+        if (!copyToFile(uri, temp)) return false
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(temp.absolutePath)
+            if (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) != "yes") {
+                temp.delete()
+                return false
+            }
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                ?.toIntOrNull() ?: 0
+            val frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: run {
+                    temp.delete()
+                    return false
+                }
+            val poster = uprightFrame(frame, rotation, retriever)
+            val saved = saveBackground(poster)
+            poster.recycle()
+            if (!saved || !temp.renameTo(target)) {
+                temp.delete()
+                return false
+            }
+            return true
+        } catch (_: Throwable) {
+            temp.delete()
+            return false
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    // some decoders return the frame unrotated
+    private fun uprightFrame(frame: Bitmap, rotation: Int, retriever: MediaMetadataRetriever): Bitmap {
+        val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+            ?.toIntOrNull() ?: return frame
+        val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+            ?.toIntOrNull() ?: return frame
+        val quarterTurn = rotation == 90 || rotation == 270
+        val displayLandscape = if (quarterTurn) height > width else width > height
+        if ((frame.width > frame.height) == displayLandscape || width == height) return frame
+        return rotateBitmap(
+            frame,
+            if (rotation == 270) ExifInterface.ORIENTATION_ROTATE_270 else ExifInterface.ORIENTATION_ROTATE_90
+        )
+    }
+
+    private fun copyToFile(uri: Uri, target: File): Boolean {
+        return try {
+            val input = contentResolver.openInputStream(uri) ?: return false
+            input.use { source -> target.outputStream().use { source.copyTo(it) } }
+            true
+        } catch (_: Throwable) {
+            target.delete()
+            false
+        }
     }
 
     private fun prepareBitmap(uri: Uri): Bitmap? {
@@ -704,6 +797,7 @@ class AppearanceActivity : Activity() {
 
     private fun removeImage() {
         Prefs.setBackgroundEnabled(this, false)
+        Prefs.setBackgroundType(this, Prefs.BG_IMAGE)
         LockAppearance.deleteBackground(this)
         LockAppearance.invalidateCache()
         refreshPreview()
@@ -712,7 +806,7 @@ class AppearanceActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
     private companion object {
-        const val PICK_IMAGE = 1
+        const val PICK_MEDIA = 1
         const val TAB_BACKGROUND = 0
         const val TAB_DOTS = 1
         const val TAB_COLORS = 2

@@ -23,7 +23,8 @@ work on any Android 8.1+ device.
 - **Slide-down unlock animation.**
 - **Click sound & vibration** (can be turned off).
 - **Custom appearance** — your own background photo (stored losslessly as WebP/PNG, up to 4096 px),
-  pan/zoom, plus dot size, position and colors from a palette.
+  animated GIF or looping video (muted, plays only while the screen is on), pan/zoom, plus dot
+  size, position and colors from a palette.
 - **Aspect-ratio independent** — positions are stored as fractions of the screen, so the same
   settings adapt to any resolution (16:9, 4:3, ...).
 - **No ads, no analytics, no internet permission.**
@@ -51,7 +52,8 @@ adb install -r PocketLock-1.0.apk
 
 Open **Appearance…** from the Options tab:
 
-- **Background** — choose your own photo or keep the black background; pan/zoom the image.
+- **Background** — choose your own photo, GIF or video, or keep the black background;
+  pan/zoom it.
 - **Dots** — size, spacing and position of the three dots.
 - **Colors** — color palette + opacity for the active and inactive dot.
 

@@ -3,8 +3,12 @@ package pl.iskri.pocketlock
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.ImageView
@@ -17,8 +21,11 @@ object LockAppearance {
 
     const val BACKGROUND_FILE = "lock_bg.img"
     private const val LEGACY_BACKGROUND_FILE = "lock_bg.jpg"
+    private const val GIF_FILE = "lock_bg.gif"
+    private const val VIDEO_FILE = "lock_bg.video"
 
     private var cachedBitmap: Bitmap? = null
+    private var mediaVersion = 0
 
     fun backgroundFile(context: Context): File = File(context.filesDir, BACKGROUND_FILE)
 
@@ -30,27 +37,41 @@ object LockAppearance {
         return null
     }
 
+    fun gifFile(context: Context): File = File(context.filesDir, GIF_FILE)
+
+    fun videoFile(context: Context): File = File(context.filesDir, VIDEO_FILE)
+
     fun deleteBackground(context: Context) {
-        try {
-            backgroundFile(context).delete()
-        } catch (_: Exception) {
+        deleteAnimatedMedia(context)
+        for (file in listOf(backgroundFile(context), File(context.filesDir, LEGACY_BACKGROUND_FILE))) {
+            try {
+                file.delete()
+            } catch (_: Exception) {
+            }
         }
-        try {
-            File(context.filesDir, LEGACY_BACKGROUND_FILE).delete()
-        } catch (_: Exception) {
+    }
+
+    fun deleteAnimatedMedia(context: Context) {
+        for (file in listOf(gifFile(context), videoFile(context))) {
+            try {
+                file.delete()
+            } catch (_: Exception) {
+            }
         }
     }
 
     fun invalidateCache() {
         cachedBitmap = null
+        mediaVersion++
     }
 
     fun apply(root: View, context: Context) {
         val background = root.findViewById<ImageView>(R.id.bg_image)
+        val video = root.findViewById<BackgroundVideoView>(R.id.bg_video)
         val dots = root.findViewById<LinearLayout>(R.id.dots_container)
         val topBar = root.findViewById<LockTopBar>(R.id.top_bar)
         if (background != null) {
-            applyBackground(background, context, root.width, root.height)
+            applyBackground(background, video, context, root.width, root.height)
         }
         if (dots != null) {
             applyDots(dots, context, root.width, root.height)
@@ -60,38 +81,83 @@ object LockAppearance {
 
     private fun applyBackground(
         background: ImageView,
+        video: BackgroundVideoView?,
         context: Context,
         rootW: Int,
         rootH: Int
     ) {
-        val bitmap = loadBackground(context)
-        if (bitmap == null) {
+        val enabled = Prefs.isBackgroundEnabled(context)
+        val type = Prefs.backgroundType(context)
+        video?.setSource(
+            if (enabled && type == Prefs.BG_VIDEO) videoFile(context).takeIf { it.exists() } else null
+        )
+        val drawable = when {
+            !enabled -> null
+            type == Prefs.BG_GIF -> showGif(background, context)
+            else -> showBitmap(background, context)
+        }
+        if (drawable == null) {
             background.visibility = View.GONE
             background.setImageDrawable(null)
+            background.tag = null
             return
         }
         background.visibility = View.VISIBLE
-        val current = (background.drawable as? BitmapDrawable)?.bitmap
-        if (current !== bitmap) {
-            background.setImageBitmap(bitmap)
-        }
         if (rootW <= 0 || rootH <= 0) return
-        val bitmapW = bitmap.width.toFloat()
-        val bitmapH = bitmap.height.toFloat()
-        if (bitmapW <= 0f || bitmapH <= 0f) return
-        val cover = max(rootW / bitmapW, rootH / bitmapH)
+        val area = coverArea(context, drawable.intrinsicWidth, drawable.intrinsicHeight, rootW, rootH)
+            ?: return
+        background.imageMatrix = Matrix().apply {
+            setScale(area.width() / drawable.intrinsicWidth, area.height() / drawable.intrinsicHeight)
+            postTranslate(area.left, area.top)
+        }
+        video?.setTransform(Matrix().apply {
+            setScale(area.width() / rootW, area.height() / rootH)
+            postTranslate(area.left, area.top)
+        })
+    }
+
+    private fun showBitmap(background: ImageView, context: Context): Drawable? {
+        val bitmap = loadBackground(context) ?: return null
+        if ((background.drawable as? BitmapDrawable)?.bitmap !== bitmap) {
+            background.setImageBitmap(bitmap)
+            background.tag = null
+        }
+        return background.drawable
+    }
+
+    // decoded per view since an animated drawable can only drive one view
+    private fun showGif(background: ImageView, context: Context): Drawable? {
+        val key = "gif:$mediaVersion"
+        if (background.tag == key && background.drawable != null) return background.drawable
+        val file = gifFile(context)
+        if (!file.exists()) return null
+        val drawable = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                ImageDecoder.decodeDrawable(ImageDecoder.createSource(file))
+            } else {
+                BitmapFactory.decodeFile(file.absolutePath)?.let {
+                    BitmapDrawable(context.resources, it)
+                }
+            }
+        } catch (_: Throwable) {
+            null
+        } ?: return null
+        background.setImageDrawable(drawable)
+        background.tag = key
+        return drawable
+    }
+
+    private fun coverArea(context: Context, mediaW: Int, mediaH: Int, rootW: Int, rootH: Int): RectF? {
+        if (mediaW <= 0 || mediaH <= 0) return null
+        val cover = max(rootW / mediaW.toFloat(), rootH / mediaH.toFloat())
         val scale = cover * Prefs.backgroundScale(context)
-        val drawnW = bitmapW * scale
-        val drawnH = bitmapH * scale
+        val drawnW = mediaW * scale
+        val drawnH = mediaH * scale
         val overflowX = max(0f, (drawnW - rootW) / 2f)
         val overflowY = max(0f, (drawnH - rootH) / 2f)
-        val matrix = Matrix()
-        matrix.setScale(scale, scale)
-        matrix.postTranslate(
-            (rootW - drawnW) / 2f + Prefs.backgroundOffsetX(context) * overflowX,
-            (rootH - drawnH) / 2f + Prefs.backgroundOffsetY(context) * overflowY
-        )
-        background.imageMatrix = matrix
+        val left = (rootW - drawnW) / 2f + Prefs.backgroundOffsetX(context) * overflowX
+        val top = (rootH - drawnH) / 2f + Prefs.backgroundOffsetY(context) * overflowY
+        return RectF(left, top, left + drawnW, top + drawnH)
     }
 
     fun backgroundPanRangePx(root: View, context: Context): Pair<Float, Float> {
