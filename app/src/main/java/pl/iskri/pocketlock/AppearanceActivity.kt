@@ -475,7 +475,7 @@ class AppearanceActivity : Activity() {
         fun refreshPalette() {
             val base = current and 0x00FFFFFF
             swatches.forEachIndexed { index, swatch ->
-                val color = PALETTE[index]
+                val color = ColorPalette.COLORS[index]
                 val selected = (color and 0x00FFFFFF) == base
                 swatch.background = swatchDrawable(color, selected)
                 swatch.scaleX = if (selected) 1.15f else 1f
@@ -484,7 +484,7 @@ class AppearanceActivity : Activity() {
         }
 
         var row: LinearLayout? = null
-        PALETTE.forEachIndexed { index, color ->
+        ColorPalette.COLORS.forEachIndexed { index, color ->
             if (index % paletteColumns == 0) {
                 row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 palette.addView(row)
@@ -831,26 +831,5 @@ class AppearanceActivity : Activity() {
         const val TAB_STYLE = 4
         const val SLIDER_STEPS = 1000f
         const val MAX_DIMENSION = 4096
-
-        val PALETTE = intArrayOf(
-            0xFFFFFFFF.toInt(),
-            0xFFB0BEC5.toInt(),
-            0xFF78909C.toInt(),
-            0xFF455A64.toInt(),
-            0xFF000000.toInt(),
-            0xFFF44336.toInt(),
-            0xFFFF9800.toInt(),
-            0xFFFFC107.toInt(),
-            0xFFFFEB3B.toInt(),
-            0xFF8BC34A.toInt(),
-            0xFF4CAF50.toInt(),
-            0xFF009688.toInt(),
-            0xFF00BCD4.toInt(),
-            0xFF2196F3.toInt(),
-            0xFF3F51B5.toInt(),
-            0xFF9C27B0.toInt(),
-            0xFFE91E63.toInt(),
-            0xFFFF4081.toInt()
-        )
     }
 }

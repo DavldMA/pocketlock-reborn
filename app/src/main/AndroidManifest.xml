@@ -38,6 +38,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".ThemeEditorActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape" />
+
+        <activity
             android:name=".ButtonsActivity"
             android:exported="false" />
 

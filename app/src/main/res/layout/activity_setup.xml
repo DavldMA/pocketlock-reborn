@@ -515,6 +515,13 @@
                     android:text="@string/btn_appearance" />
 
                 <Button
+                    android:id="@+id/btnThemeEditor"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/btn_theme_editor" />
+
+                <Button
                     android:id="@+id/btnButtons"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

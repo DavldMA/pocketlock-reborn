@@ -5,10 +5,7 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.drawable.Animatable
-import android.media.AudioAttributes
-import android.media.SoundPool
 import android.os.Build
 import android.os.PowerManager
 import android.util.AttributeSet
@@ -23,16 +20,16 @@ import android.view.WindowInsetsController
 import android.view.animation.AccelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
 
 class LockOverlayView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : FrameLayout(context, attrs) {
 
-    private lateinit var dotsContainer: LinearLayout
+    private lateinit var indicator: IndicatorView
     private lateinit var prompt: ConsolePromptView
-    private var dots: List<ImageView> = emptyList()
+    private lateinit var ripple: RippleView
+    private var theme = LockTheme()
     private var style = LockStyle.DOTS
     private var code: List<Int> = emptyList()
     private val entered = mutableListOf<Int>()
@@ -43,9 +40,7 @@ class LockOverlayView @JvmOverloads constructor(
     private var exitStarted = false
     private var exitFinished = false
     private var screenOn = true
-    private var soundPool: SoundPool? = null
-    private var pressSoundId = 0
-    private var soundLoaded = false
+    private val sounds = ThemeSounds(context)
     private val buttonInput = ButtonInput { keyCode, fromAxis -> onButton(keyCode, fromAxis) }
 
     var interactive: Boolean = true
@@ -54,8 +49,9 @@ class LockOverlayView @JvmOverloads constructor(
 
     override fun onFinishInflate() {
         super.onFinishInflate()
-        dotsContainer = findViewById(R.id.dots_container)
+        indicator = findViewById(R.id.dots_container)
         prompt = findViewById(R.id.console_prompt)
+        ripple = findViewById(R.id.ripple)
         isFocusable = true
         isFocusableInTouchMode = true
         defaultFocusHighlightEnabled = false
@@ -73,7 +69,7 @@ class LockOverlayView @JvmOverloads constructor(
         updateBackgroundAnimation()
         if (!interactive) return
         if (Prefs.rememberPresses(context) && code.isEmpty()) {
-            presses = Prefs.pressCount(context).coerceIn(0, REQUIRED_PRESSES)
+            presses = Prefs.pressCount(context).coerceIn(0, requiredPresses())
             updateDots()
         }
         requestFocus()
@@ -82,10 +78,7 @@ class LockOverlayView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
-        soundPool?.release()
-        soundPool = null
-        pressSoundId = 0
-        soundLoaded = false
+        sounds.release()
         super.onDetachedFromWindow()
         updateBackgroundAnimation()
     }
@@ -111,9 +104,10 @@ class LockOverlayView @JvmOverloads constructor(
 
     fun applyAppearance() {
         style = Prefs.lockStyle(context)
+        theme = LockTheme.load(context)
         code = if (!interactive || hasGamepad()) Prefs.passcode(context) else emptyList()
-        ensureDotCount(if (code.isNotEmpty()) code.size else REQUIRED_PRESSES)
-        dotsContainer.visibility = if (style.isPrompt) View.GONE else View.VISIBLE
+        indicator.countOverride = code.size.takeIf { it > 0 }
+        indicator.visibility = if (style.isPrompt) View.GONE else View.VISIBLE
         prompt.configure(style, code.size)
         LockAppearance.apply(this, context)
         updateDots()
@@ -134,23 +128,11 @@ class LockOverlayView @JvmOverloads constructor(
         presses = 0
         entered.clear()
         Prefs.setPressCount(context, 0)
+        ripple.clear()
         updateDots()
     }
 
-    private fun ensureDotCount(count: Int) {
-        if (dotsContainer.childCount == count) {
-            dots = (0 until count).map { dotsContainer.getChildAt(it) as ImageView }
-            return
-        }
-        dotsContainer.removeAllViews()
-        dots = List(count) {
-            ImageView(context).apply {
-                setImageResource(R.drawable.dot)
-                contentDescription = null
-                dotsContainer.addView(this, LinearLayout.LayoutParams(0, 0))
-            }
-        }
-    }
+    private fun requiredPresses() = if (code.isNotEmpty()) code.size else theme.indicator.count
 
     private fun hasGamepad(): Boolean = InputDevice.getDeviceIds().any { id ->
         val sources = InputDevice.getDevice(id)?.sources ?: 0
@@ -208,7 +190,7 @@ class LockOverlayView @JvmOverloads constructor(
         if (!interactive) return false
         if (event.actionMasked == MotionEvent.ACTION_DOWN && isScreenOn()) {
             Prefs.setLastKey(context, "screen touch")
-            onTap()
+            onTap(event.x, event.y)
         }
         return true
     }
@@ -235,13 +217,13 @@ class LockOverlayView @JvmOverloads constructor(
         }
     }
 
-    private fun onTap() {
+    private fun onTap(x: Float, y: Float) {
         when {
             code.isNotEmpty() -> shake()
             style.isPrompt -> if (Prefs.isTouchEnabled(context) || !hasGamepad()) {
-                registerPress(unlockNow = true)
+                registerPress(unlockNow = true, touch = x to y)
             }
-            Prefs.isTouchEnabled(context) || !Prefs.hasUnlockMethod(context) -> registerPress()
+            Prefs.isTouchEnabled(context) || !Prefs.hasUnlockMethod(context) -> registerPress(touch = x to y)
         }
     }
 
@@ -249,7 +231,7 @@ class LockOverlayView @JvmOverloads constructor(
         if (rejecting || unlocked || !ButtonMap.isCodeKey(keyCode)) return
         entered += keyCode
         updateDots()
-        pressFeedback()
+        pressFeedback(null)
         if (entered.size < code.size) return
         if (ButtonMap.codeMatches(entered, code)) {
             unlock()
@@ -263,6 +245,7 @@ class LockOverlayView @JvmOverloads constructor(
         if (Prefs.isVibrationEnabled(context)) {
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         }
+        if (Prefs.isSoundEnabled(context)) ThemeSounds.playOnce(context, theme.sounds.wrong)
         shake()
         postDelayed({
             entered.clear()
@@ -276,16 +259,16 @@ class LockOverlayView @JvmOverloads constructor(
             prompt.shake()
             return
         }
-        val base = dotsContainer.translationX
+        val base = indicator.translationX
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = ConsolePromptView.SHAKE_MS
             addUpdateListener {
-                dotsContainer.translationX =
+                indicator.translationX =
                     base + ConsolePromptView.shakeOffset(it.animatedFraction, dp(14f))
             }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
-                    dotsContainer.translationX = base
+                    indicator.translationX = base
                 }
             })
         }.start()
@@ -387,78 +370,62 @@ class LockOverlayView @JvmOverloads constructor(
         onEnd()
     }
 
-    private fun registerPress(unlockNow: Boolean = false) {
+    private fun registerPress(unlockNow: Boolean = false, touch: Pair<Float, Float>? = null) {
         if (!interactive || unlocked) return
-        if (presses < REQUIRED_PRESSES) presses++
+        val required = requiredPresses()
+        if (presses < required) presses++
         if (Prefs.rememberPresses(context)) {
             Prefs.setPressCount(context, presses)
         }
         updateDots()
-        pressFeedback()
-        if (unlockNow || presses >= REQUIRED_PRESSES) unlock()
+        pressFeedback(touch)
+        if (unlockNow || presses >= required) unlock()
     }
 
-    private fun pressFeedback() {
+    private fun pressFeedback(touch: Pair<Float, Float>?) {
         onPress?.invoke()
         if (Prefs.isVibrationEnabled(context)) {
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         }
-        if (Prefs.isSoundEnabled(context)) {
-            playPressSound()
-        }
+        if (Prefs.isSoundEnabled(context)) sounds.playPress()
+        rippleFrom(touch)
     }
+
+    fun rippleFrom(touch: Pair<Float, Float>?) {
+        val filled = (previewFilled ?: if (code.isNotEmpty()) entered.size else presses).coerceAtLeast(1)
+        val (x, y) = when (theme.ripple.origin) {
+            RippleTheme.ORIGIN_BOTTOM -> width / 2f to height * BOTTOM_ORIGIN
+            RippleTheme.ORIGIN_CENTER -> width / 2f to height / 2f
+            RippleTheme.ORIGIN_PRESS -> touch ?: indicatorOrigin(filled - 1)
+            else -> indicatorOrigin(filled - 1)
+        }
+        ripple.ripple(x, y)
+    }
+
+    private fun indicatorOrigin(index: Int): Pair<Float, Float> =
+        if (style.isPrompt) width / 2f to height / 2f else indicator.centerOf(index)
 
     private fun unlock() {
         unlocked = true
+        if (Prefs.isSoundEnabled(context)) ThemeSounds.playOnce(context, theme.sounds.unlock)
         onUnlocked?.invoke()
     }
 
     private fun initSound() {
-        if (soundPool != null) return
-        // System stream (not media): the media stream is muted while the lock is up, and the
-        // press feedback must stay audible.
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        val pool = SoundPool.Builder()
-            .setMaxStreams(2)
-            .setAudioAttributes(attributes)
-            .build()
-        pool.setOnLoadCompleteListener { _, sampleId, status ->
-            soundLoaded = status == 0
-            Prefs.setSoundStatus(context, "status=$status sample=$sampleId")
-        }
-        pressSoundId = pool.load(context, R.raw.press_click, 1)
-        soundPool = pool
-    }
-
-    private fun playPressSound() {
-        if (!soundLoaded) return
-        soundPool?.play(pressSoundId, 1f, 1f, 1, 0, 1f)
+        sounds.load(theme.sounds.press)
     }
 
     private fun updateDots() {
         val filled = previewFilled ?: if (code.isNotEmpty()) entered.size else presses
         prompt.setEntered(filled)
-        val activeColor = Prefs.dotActiveColor(context)
-        val inactiveColor = Prefs.dotInactiveColor(context)
-        dots.forEachIndexed { index, dot ->
-            val active = index < filled
-            dot.imageTintList = ColorStateList.valueOf(if (active) activeColor else inactiveColor)
-            dot.animate()
-                .scaleX(if (active) 1f else 0.8f)
-                .scaleY(if (active) 1f else 0.8f)
-                .setDuration(120)
-                .start()
-        }
+        indicator.setFilled(filled, previewFilled == null)
     }
 
     private fun dp(value: Float): Float =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, resources.displayMetrics)
 
     companion object {
-        const val REQUIRED_PRESSES = 3
+        private const val BOTTOM_ORIGIN = 0.9f
         private const val ZOOM_OUT_SCALE = 0.85f
         private const val ZOOM_IN_SCALE = 1.15f
         private const val FALLBACK_EXTRA_MS = 200L
