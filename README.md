@@ -5,7 +5,9 @@ When the display wakes up, the lock screen shows three dots — unlock it by pre
 button (or tapping the screen) three times.
 
 Originally built for the **Retroid Pocket Nova** (Android 13, 4:3 screen), but it should
-work on any Android 8.0+ device.
+work on any Android 8.1+ device.
+
+> **AI-assisted project.** Pocket Lock is built with the help of AI coding assistants.
 
 ## Features
 
@@ -73,6 +75,6 @@ keyPassword=...
 ## Disclaimer
 
 This is a personal hobby project. **The code, documentation and release process were created
-with the help of AI** (an AI coding assistant). The app is provided "as is", without any
-warranty — use it at your own risk. It is not a security-grade lock (it can be bypassed via
-ADB/recovery) and it is not affiliated with Retroid or Nintendo.
+with the help of AI** (an AI coding assistant, see the note at the top). The app is provided "as is", without any
+warranty, use it at your own risk. It is not a security-grade lock (it can be bypassed via
+ADB/recovery) and it is not affiliated with Retroid, Nintendo or any other company.
