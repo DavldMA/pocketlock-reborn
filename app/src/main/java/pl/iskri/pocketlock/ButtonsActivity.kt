@@ -10,6 +10,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -50,6 +51,12 @@ class ButtonsActivity : Activity() {
         }
 
         rebuildList()
+        HintBarView.attach(this, listOf(
+            HintBarView.hint(ControllerButton.A, getString(R.string.hint_select)),
+            HintBarView.hint(ControllerButton.B, getString(R.string.hint_back)),
+            HintBarView.hint(ControllerButton.X, getString(R.string.hint_add_button)),
+            HintBarView.hint(ControllerButton.Y, getString(R.string.hint_remove_all))
+        ))
         Dpad.install(this, addButton)
     }
 
@@ -68,6 +75,15 @@ class ButtonsActivity : Activity() {
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_BUTTON_X -> setListening(true)
+            KeyEvent.KEYCODE_BUTTON_Y -> confirmRemoveAll()
+            else -> return super.onKeyDown(keyCode, event)
+        }
+        return true
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
@@ -142,6 +158,18 @@ class ButtonsActivity : Activity() {
             }
         }
 
+        val slot = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+        ButtonMap.badge(keyCode)?.let { part ->
+            slot.addView(BadgeView(this, part, 2.2f), FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_VERTICAL
+            ))
+        }
+
+        row.addView(slot)
         row.addView(label)
         row.addView(remove)
         return row

@@ -237,6 +237,12 @@ class AppearanceActivity : Activity() {
 
         buildSliders()
         buildColorEditors()
+        HintBarView.attach(this, listOf(
+            listOf(HintPart.Badge(ControllerButton.L1), HintPart.Badge(ControllerButton.R1), HintPart.Text(getString(R.string.hint_tabs))),
+            listOf(HintPart.Dpad(DpadDir.LEFT), HintPart.Dpad(DpadDir.RIGHT), HintPart.Text(getString(R.string.hint_adjust))),
+            HintBarView.hint(ControllerButton.A, getString(R.string.hint_select)),
+            HintBarView.hint(ControllerButton.B, getString(R.string.hint_back))
+        ))
         Dpad.install(this, findViewById(R.id.btnTabBackground))
 
         previewContainer.post {

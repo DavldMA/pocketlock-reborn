@@ -48,6 +48,27 @@ object ButtonMap {
         KeyEvent.KEYCODE_HOME to "Home"
     )
 
+    private val badges = mapOf(
+        KeyEvent.KEYCODE_BUTTON_A to HintPart.Badge(ControllerButton.A),
+        KeyEvent.KEYCODE_BUTTON_B to HintPart.Badge(ControllerButton.B),
+        KeyEvent.KEYCODE_BUTTON_X to HintPart.Badge(ControllerButton.X),
+        KeyEvent.KEYCODE_BUTTON_Y to HintPart.Badge(ControllerButton.Y),
+        KeyEvent.KEYCODE_BUTTON_L1 to HintPart.Badge(ControllerButton.L1),
+        KeyEvent.KEYCODE_BUTTON_R1 to HintPart.Badge(ControllerButton.R1),
+        KeyEvent.KEYCODE_BUTTON_L2 to HintPart.Badge(ControllerButton.L2),
+        KeyEvent.KEYCODE_BUTTON_R2 to HintPart.Badge(ControllerButton.R2),
+        KeyEvent.KEYCODE_BUTTON_THUMBL to HintPart.Badge(ControllerButton.L3),
+        KeyEvent.KEYCODE_BUTTON_THUMBR to HintPart.Badge(ControllerButton.R3),
+        KeyEvent.KEYCODE_BUTTON_START to HintPart.Badge(ControllerButton.START),
+        KeyEvent.KEYCODE_BUTTON_SELECT to HintPart.Badge(ControllerButton.SELECT),
+        KeyEvent.KEYCODE_DPAD_UP to HintPart.Dpad(DpadDir.UP),
+        KeyEvent.KEYCODE_DPAD_DOWN to HintPart.Dpad(DpadDir.DOWN),
+        KeyEvent.KEYCODE_DPAD_LEFT to HintPart.Dpad(DpadDir.LEFT),
+        KeyEvent.KEYCODE_DPAD_RIGHT to HintPart.Dpad(DpadDir.RIGHT)
+    )
+
+    fun badge(keyCode: Int): HintPart? = badges[keyCode]
+
     fun label(keyCode: Int): String {
         val name = names[keyCode] ?: KeyEvent.keyCodeToString(keyCode)
             .removePrefix("KEYCODE_")

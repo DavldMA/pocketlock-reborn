@@ -3,6 +3,7 @@ package pl.iskri.pocketlock
 import android.Manifest
 import android.app.Activity
 import android.app.AppOpsManager
+import android.app.KeyguardManager
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
@@ -38,7 +39,25 @@ enum class Permission(val titleRes: Int, val descriptionRes: Int, val required: 
         ADMIN -> ScreenTimeout.isAdminActive(context)
     }
 
-    fun request(activity: Activity) {
+    fun actionLabel(context: Context): Int = when {
+        !isGranted(context) -> R.string.btn_grant
+        this == ADMIN -> R.string.btn_turn_off
+        else -> R.string.btn_manage
+    }
+
+    fun open(activity: Activity) {
+        if (!isGranted(activity)) return request(activity)
+        when (this) {
+            OVERLAY, USAGE -> request(activity)
+            NOTIFICATIONS -> open(activity, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
+            BATTERY -> open(activity, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            ADMIN -> (activity.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager)
+                .removeActiveAdmin(ComponentName(activity, LockDeviceAdminReceiver::class.java))
+        }
+    }
+
+    private fun request(activity: Activity) {
         val pkg = Uri.parse("package:${activity.packageName}")
         when (this) {
             OVERLAY -> open(activity, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg),
@@ -73,5 +92,18 @@ enum class Permission(val titleRes: Int, val descriptionRes: Int, val required: 
     companion object {
         fun missingRequired(context: Context): Boolean =
             entries.any { it.required && !it.isGranted(context) }
+    }
+}
+
+object SystemScreenLock {
+    fun hasSecureLock(context: Context): Boolean =
+        (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure
+
+    fun open(activity: Activity) {
+        try {
+            activity.startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD))
+        } catch (_: Exception) {
+            runCatching { activity.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
+        }
     }
 }

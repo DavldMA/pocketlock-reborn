@@ -35,6 +35,7 @@ object Prefs {
     private const val KEY_BUTTONS_REMOVED = "buttons_removed"
     private const val KEY_PRESS_COUNT = "press_count"
     private const val KEY_WIZARD_DONE = "wizard_done"
+    private const val KEY_BUTTON_STYLE = "button_style"
 
     private const val KEY_BG_ENABLED = "bg_enabled"
     private const val KEY_BG_SCALE = "bg_scale"
@@ -64,6 +65,15 @@ object Prefs {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         sp(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    fun buttonStyle(context: Context): ButtonStyle =
+        sp(context).getString(KEY_BUTTON_STYLE, null)
+            ?.let { name -> ButtonStyle.entries.firstOrNull { it.name == name } }
+            ?: ButtonStyle.XBOX
+
+    fun setButtonStyle(context: Context, style: ButtonStyle) {
+        sp(context).edit().putString(KEY_BUTTON_STYLE, style.name).apply()
     }
 
     fun isWizardDone(context: Context): Boolean =

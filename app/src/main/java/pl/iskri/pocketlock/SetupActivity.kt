@@ -2,9 +2,11 @@ package pl.iskri.pocketlock
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
 import android.widget.AdapterView
@@ -24,6 +26,14 @@ import kotlin.math.roundToInt
 class SetupActivity : Activity() {
 
     private var showingPermissions = false
+    private val permissionButtons = listOf(
+        R.id.btnOverlay to Permission.OVERLAY,
+        R.id.btnUsage to Permission.USAGE,
+        R.id.btnNotification to Permission.NOTIFICATIONS,
+        R.id.btnBattery to Permission.BATTERY,
+        R.id.btnAdmin to Permission.ADMIN
+    )
+    private lateinit var hintBar: HintBarView
 
     // Values of the "Screen off after" spinner, in seconds; 0 means "never".
     private val screenTimeoutValues = intArrayOf(5, 10, 15, 30, 60, 120, 0)
@@ -45,6 +55,7 @@ class SetupActivity : Activity() {
         Prefs.setEnabled(this, checked)
         if (checked) LockService.start(this) else LockService.stop(this)
         updateStatus()
+        window.decorView.postDelayed({ updateStatus() }, 300)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,11 +65,13 @@ class SetupActivity : Activity() {
 
         findViewById<ImageButton>(R.id.btnInfo).setOnClickListener { showInstructions() }
 
-        findViewById<Button>(R.id.btnOverlay).setOnClickListener { Permission.OVERLAY.request(this) }
-        findViewById<Button>(R.id.btnUsage).setOnClickListener { Permission.USAGE.request(this) }
-        findViewById<Button>(R.id.btnNotification).setOnClickListener { Permission.NOTIFICATIONS.request(this) }
-        findViewById<Button>(R.id.btnBattery).setOnClickListener { Permission.BATTERY.request(this) }
-        findViewById<Button>(R.id.btnAdmin).setOnClickListener { Permission.ADMIN.request(this) }
+        for ((id, permission) in permissionButtons) {
+            findViewById<Button>(id).setOnClickListener {
+                permission.open(this)
+                it.postDelayed({ updateStatus() }, 300)
+            }
+        }
+        findViewById<Button>(R.id.btnScreenLock).setOnClickListener { SystemScreenLock.open(this) }
         findViewById<Button>(R.id.btnRunWizard).setOnClickListener { openWizard() }
         findViewById<Button>(R.id.btnOpenWizard).setOnClickListener { openWizard() }
         findViewById<Button>(R.id.btnPermissions).setOnClickListener { showPermissions(true) }
@@ -227,11 +240,51 @@ class SetupActivity : Activity() {
             }
         }
 
+        val styleSpinner = findViewById<Spinner>(R.id.spButtonStyle)
+        val styles = ButtonStyle.entries
+        styleSpinner.adapter =
+            ArrayAdapter(this, R.layout.spinner_item, styles.map { it.label }).apply {
+                setDropDownViewResource(R.layout.spinner_dropdown_item)
+            }
+        styleSpinner.setSelection(styles.indexOf(Prefs.buttonStyle(this)))
+        styleSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                Prefs.setButtonStyle(this@SetupActivity, styles[position])
+                hintBar.invalidate()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {
+            }
+        }
+
+        hintBar = HintBarView.attach(this, listOf(
+            HintBarView.hint(ControllerButton.A, getString(R.string.hint_select)),
+            HintBarView.hint(ControllerButton.B, getString(R.string.hint_exit)),
+            HintBarView.hint(ControllerButton.X, getString(R.string.hint_lock_toggle)),
+            HintBarView.hint(ControllerButton.Y, getString(R.string.btn_permissions))
+        ))
         Dpad.install(this, findViewById(R.id.swEnabled))
 
-        if (savedInstanceState == null && !Prefs.isWizardDone(this)) {
+        val openPermissions = intent.getBooleanExtra(EXTRA_PERMISSIONS, false)
+        if (openPermissions) showPermissions(true)
+
+        if (savedInstanceState == null && !openPermissions && !Prefs.isWizardDone(this)) {
             if (Permission.missingRequired(this)) openWizard() else Prefs.setWizardDone(this, true)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_PERMISSIONS, false)) showPermissions(true)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_BUTTON_X -> findViewById<Switch>(R.id.swEnabled).toggle()
+            KeyEvent.KEYCODE_BUTTON_Y -> showPermissions(!showingPermissions)
+            else -> return super.onKeyDown(keyCode, event)
+        }
+        return true
     }
 
     @Deprecated("Deprecated in Java")
@@ -274,6 +327,12 @@ class SetupActivity : Activity() {
         findViewById<TextView>(R.id.tvNotificationStatus).text = statusText(Permission.NOTIFICATIONS)
         findViewById<TextView>(R.id.tvBatteryStatus).text = statusText(Permission.BATTERY)
         findViewById<TextView>(R.id.tvAdminStatus).text = statusText(Permission.ADMIN)
+        for ((id, permission) in permissionButtons) {
+            findViewById<Button>(id).setText(permission.actionLabel(this))
+        }
+        findViewById<TextView>(R.id.tvScreenLockStatus).setText(
+            if (SystemScreenLock.hasSecureLock(this)) R.string.screen_lock_secure else R.string.screen_lock_ok
+        )
         findViewById<View>(R.id.missing_permissions).visibility =
             if (Permission.missingRequired(this)) View.VISIBLE else View.GONE
 
@@ -297,4 +356,13 @@ class SetupActivity : Activity() {
         if (value) getString(R.string.yes) else getString(R.string.no)
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
+
+    companion object {
+        private const val EXTRA_PERMISSIONS = "permissions"
+
+        fun permissionsIntent(context: Context): Intent =
+            Intent(context, SetupActivity::class.java)
+                .putExtra(EXTRA_PERMISSIONS, true)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    }
 }
