@@ -296,6 +296,7 @@ class LockService : Service() {
     private fun onScreenOn() {
         val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         Log.i(TAG, "screen on: keyguardLocked=${km.isKeyguardLocked}")
+        Prefs.setSystemKeyguardSeen(this, km.isKeyguardLocked)
         if (km.isKeyguardLocked) {
             // A system lock screen (e.g. "Swipe") is showing and the overlay would sit below it,
             // so show the lock screen as an activity above the system keyguard.
