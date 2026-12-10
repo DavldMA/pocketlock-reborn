@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.GestureDetector
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -236,6 +237,13 @@ class AppearanceActivity : Activity() {
 
         buildSliders()
         buildColorEditors()
+        HintBarView.attach(this, listOf(
+            listOf(HintPart.Badge(ControllerButton.L1), HintPart.Badge(ControllerButton.R1), HintPart.Text(getString(R.string.hint_tabs))),
+            listOf(HintPart.Dpad(DpadDir.LEFT), HintPart.Dpad(DpadDir.RIGHT), HintPart.Text(getString(R.string.hint_adjust))),
+            HintBarView.hint(ControllerButton.A, getString(R.string.hint_select)),
+            HintBarView.hint(ControllerButton.B, getString(R.string.hint_back))
+        ))
+        Dpad.install(this, findViewById(R.id.btnTabBackground))
 
         previewContainer.post {
             layoutPreview()
@@ -254,6 +262,17 @@ class AppearanceActivity : Activity() {
         if (requestCode == PICK_IMAGE && resultCode == RESULT_OK) {
             data?.data?.let { importImage(it) }
         }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val step = when (keyCode) {
+            KeyEvent.KEYCODE_BUTTON_L1 -> -1
+            KeyEvent.KEYCODE_BUTTON_R1 -> 1
+            else -> return super.onKeyDown(keyCode, event)
+        }
+        val tabs = intArrayOf(TAB_BACKGROUND, TAB_DOTS, TAB_COLORS, TAB_TOPBAR)
+        setTab(tabs[(tabs.indexOf(tab) + step).mod(tabs.size)])
+        return true
     }
 
     private fun setTab(newTab: Int) {
@@ -442,36 +461,40 @@ class AppearanceActivity : Activity() {
         val palette = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         parent.addView(palette)
 
-        fun rebuildPalette() {
-            palette.removeAllViews()
+        val swatches = mutableListOf<View>()
+
+        fun refreshPalette() {
             val base = current and 0x00FFFFFF
-            var row: LinearLayout? = null
-            PALETTE.forEachIndexed { index, color ->
-                if (index % paletteColumns == 0) {
-                    row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                    palette.addView(row)
-                }
-                val swatch = View(this)
-                val size = dp(36)
-                swatch.layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                    marginStart = dp(3)
-                    marginEnd = dp(3)
-                    topMargin = dp(3)
-                    bottomMargin = dp(3)
-                }
+            swatches.forEachIndexed { index, swatch ->
+                val color = PALETTE[index]
                 val selected = (color and 0x00FFFFFF) == base
                 swatch.background = swatchDrawable(color, selected)
-                if (selected) {
-                    swatch.scaleX = 1.15f
-                    swatch.scaleY = 1.15f
-                }
-                swatch.setOnClickListener {
-                    current = withAlpha(color, Color.alpha(current))
-                    onChange(current)
-                    rebuildPalette()
-                }
-                row?.addView(swatch)
+                swatch.scaleX = if (selected) 1.15f else 1f
+                swatch.scaleY = swatch.scaleX
             }
+        }
+
+        var row: LinearLayout? = null
+        PALETTE.forEachIndexed { index, color ->
+            if (index % paletteColumns == 0) {
+                row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                palette.addView(row)
+            }
+            val swatch = View(this)
+            val size = dp(36)
+            swatch.layoutParams = LinearLayout.LayoutParams(size, size).apply {
+                marginStart = dp(3)
+                marginEnd = dp(3)
+                topMargin = dp(3)
+                bottomMargin = dp(3)
+            }
+            swatch.setOnClickListener {
+                current = withAlpha(color, Color.alpha(current))
+                onChange(current)
+                refreshPalette()
+            }
+            swatches += swatch
+            row?.addView(swatch)
         }
 
         addSlider(
@@ -487,7 +510,7 @@ class AppearanceActivity : Activity() {
             onChange(current)
         }
 
-        rebuildPalette()
+        refreshPalette()
     }
 
     private fun withAlpha(color: Int, alpha: Int): Int =
