@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tab_permissions"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <TextView
+        style="@style/Widget.Pocket.SectionHeader"
+        android:text="@string/permissions_title" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/row_text_inset"
+        android:paddingEnd="@dimen/space_m"
+        android:paddingBottom="@dimen/space_m"
+        android:text="@string/permissions_subtitle"
+        android:textAppearance="@style/TextAppearance.Pocket.Secondary" />
+
+    <LinearLayout style="@style/Widget.Pocket.Card">
+
+        <LinearLayout
+            android:id="@+id/rowOverlay"
+            android:nextFocusUp="@id/rowOverlay"
+            style="@style/Widget.Pocket.Row"
+            android:background="@drawable/bg_row_attention">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/perm_overlay_title"
+                        android:textAppearance="@style/TextAppearance.Pocket.Row" />
+                    <TextView
+                        style="@style/Widget.Pocket.Chip"
+                        android:text="@string/chip_required" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/perm_overlay_summary" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvOverlayStatus"
+                style="@style/Widget.Pocket.RowStatus" />
+
+            <Button
+                android:id="@+id/btnOverlay"
+                style="@style/Widget.Pocket.RowButton"
+                android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowUsage"
+            style="@style/Widget.Pocket.Row"
+            android:background="@drawable/bg_row_attention">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/perm_usage_title"
+                        android:textAppearance="@style/TextAppearance.Pocket.Row" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/perm_usage_summary" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvUsageStatus"
+                style="@style/Widget.Pocket.RowStatus" />
+
+            <Button
+                android:id="@+id/btnUsage"
+                style="@style/Widget.Pocket.RowButton"
+                android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowNotification"
+            style="@style/Widget.Pocket.Row"
+            android:background="@drawable/bg_row_attention">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/perm_notifications_title"
+                        android:textAppearance="@style/TextAppearance.Pocket.Row" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/perm_notifications_summary" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvNotificationStatus"
+                style="@style/Widget.Pocket.RowStatus" />
+
+            <Button
+                android:id="@+id/btnNotification"
+                style="@style/Widget.Pocket.RowButton"
+                android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowBattery"
+            style="@style/Widget.Pocket.Row"
+            android:background="@drawable/bg_row_attention">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/perm_battery_title"
+                        android:textAppearance="@style/TextAppearance.Pocket.Row" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/perm_battery_summary" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvBatteryStatus"
+                style="@style/Widget.Pocket.RowStatus" />
+
+            <Button
+                android:id="@+id/btnBattery"
+                style="@style/Widget.Pocket.RowButton"
+                android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowAdmin"
+            style="@style/Widget.Pocket.Row"
+            android:background="@drawable/bg_row_attention">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/perm_admin_title"
+                        android:textAppearance="@style/TextAppearance.Pocket.Row" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/perm_admin_summary" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvAdminStatus"
+                style="@style/Widget.Pocket.RowStatus" />
+
+            <Button
+                android:id="@+id/btnAdmin"
+                style="@style/Widget.Pocket.RowButton"
+                android:text="@string/btn_grant" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        style="@style/Widget.Pocket.SectionHeader"
+        android:text="@string/section_system" />
+
+    <LinearLayout style="@style/Widget.Pocket.Card">
+
+        <LinearLayout
+            android:id="@+id/rowScreenLock"
+            style="@style/Widget.Pocket.Row">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <TextView
+                    style="@style/Widget.Pocket.RowTitle"
+                    android:text="@string/wizard_screen_lock_title" />
+
+                <TextView
+                    android:id="@+id/tvScreenLockStatus"
+                    style="@style/Widget.Pocket.RowSummary" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnScreenLock"
+                style="@style/Widget.Pocket.RowButton"
+                android:text="@string/btn_manage" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/btnRunWizard"
+        android:nextFocusDown="@id/btnRunWizard"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_m"
+        android:text="@string/btn_run_wizard" />
+</LinearLayout>

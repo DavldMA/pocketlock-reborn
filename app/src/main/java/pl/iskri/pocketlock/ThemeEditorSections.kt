@@ -180,15 +180,13 @@ object ThemeEditorSections {
     fun indicator(context: Context, panel: ThemePanel, ind: IndicatorTheme, sequence: Boolean, position: () -> Unit, act: (IndicatorAction) -> Unit) {
         val s: (Int) -> String = { context.getString(it) }
         val style = Prefs.lockStyle(context)
-        if (panel.section("unlock.style", s(R.string.te_lock_style), true, s(style.labelRes).substringBefore(" ·"))) {
-            panel.spinner(s(R.string.te_lock_style), LockStyle.entries.map { s(it.labelRes) }, style.ordinal) {
-                Prefs.setLockStyle(context, LockStyle.entries[it])
-                act(IndicatorAction.Appearance(true))
-            }
-            if (style.isPrompt) {
-                panel.note(s(R.string.style_layout_note))
-                panel.note(s(R.string.te_prompt_style_note))
-            }
+        panel.choiceRow(s(R.string.te_lock_style), LockStyle.entries.map { s(it.labelRes) }, style.ordinal) {
+            Prefs.setLockStyle(context, LockStyle.entries[it])
+            act(IndicatorAction.Appearance(true))
+        }
+        if (style.isPrompt) {
+            panel.note(s(R.string.style_layout_note))
+            panel.note(s(R.string.te_prompt_style_note))
         }
         if (style.isPrompt) {
             if (panel.section("unlock.position", s(R.string.te_position))) position()
@@ -293,7 +291,7 @@ object ThemeEditorSections {
         fun particles(rebuild: Boolean = false, change: (ParticleTheme) -> ParticleTheme) =
             act(EffectsAction.Change(rebuild) { it.copy(particles = change(it.particles)) })
 
-        panel.buttons(s(R.string.te_test_press) to { act(EffectsAction.Test) })
+        panel.actionRow(s(R.string.te_test_press), s(R.string.te_hint_test)) { act(EffectsAction.Test) }
         if (panel.section("effects.motion", s(R.string.te_icon_motion), true, s(PRESS_LABELS.getValue(theme.indicator.pressAnimation)))) {
             panel.choice(context, s(R.string.te_press_animation), IndicatorTheme.PRESS_ANIMATIONS, PRESS_LABELS, theme.indicator.pressAnimation) { v ->
                 indicator { it.copy(pressAnimation = v) }

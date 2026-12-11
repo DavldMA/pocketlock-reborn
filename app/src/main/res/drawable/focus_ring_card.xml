@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:enterFadeDuration="90"
+    android:exitFadeDuration="120">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/radius_card" />
+            <stroke android:width="@dimen/focus_stroke" android:color="@color/accent" />
+        </shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

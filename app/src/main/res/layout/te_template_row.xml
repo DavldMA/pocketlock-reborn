@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Widget.Pocket.Row"
+    android:tag="@null">
+
+    <ImageView
+        android:id="@+id/template_thumb"
+        android:layout_width="112dp"
+        android:layout_height="63dp"
+        android:layout_marginEnd="@dimen/space_m"
+        android:background="@drawable/bg_chip"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout style="@style/Widget.Pocket.RowText">
+
+        <TextView
+            android:id="@+id/template_title"
+            style="@style/Widget.Pocket.RowTitle" />
+
+        <TextView
+            android:id="@+id/template_description"
+            style="@style/Widget.Pocket.RowSummary" />
+    </LinearLayout>
+
+    <ImageView
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_chevron_right"
+        android:tint="@color/text_secondary" />
+</LinearLayout>

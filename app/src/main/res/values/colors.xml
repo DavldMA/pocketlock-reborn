@@ -1,4 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#101018</color>
+
+    <color name="bg">#0C1014</color>
+    <color name="surface">#151B22</color>
+    <color name="surface_raised">#1D252E</color>
+    <color name="outline">#26303B</color>
+
+    <color name="text_primary">#F1F5F8</color>
+    <color name="text_secondary">#98A4B0</color>
+    <color name="text_tertiary">#65717D</color>
+    <color name="text_disabled">#80FFFFFF</color>
+
+    <color name="accent">#2FD9C2</color>
+    <color name="accent_pressed">#5BE5D2</color>
+    <color name="accent_tint">#262FD9C2</color>
+    <color name="accent_tint_strong">#402FD9C2</color>
+    <color name="on_accent">#04201C</color>
+
+    <color name="warning">#FFB648</color>
+    <color name="warning_tint">#24FFB648</color>
+    <color name="on_warning">#2A1A00</color>
+
+    <color name="switch_track_off">#1E262F</color>
+    <color name="switch_track_off_edge">#56626F</color>
+    <color name="switch_thumb_off">#8F9BA7</color>
+    <color name="switch_thumb_on">#F4FFFD</color>
+    <color name="ripple">#24FFFFFF</color>
+    <color name="scrim">#C7060A0D</color>
 </resources>

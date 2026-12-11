@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Widget.Pocket.Row"
+    android:minHeight="52dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:id="@+id/row_title"
+        style="@style/Widget.Pocket.RowText"
+        android:textAppearance="@style/TextAppearance.Pocket.Row" />
+
+    <Switch
+        android:id="@+id/row_switch"
+        style="@style/Widget.Pocket.RowSwitch" />
+</LinearLayout>

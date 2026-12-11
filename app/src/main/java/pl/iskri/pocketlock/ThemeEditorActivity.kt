@@ -4,13 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.DashPathEffect
-import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.RectF
 import android.net.Uri
 import android.os.Bundle
 import android.view.KeyEvent
@@ -42,10 +36,12 @@ class ThemeEditorActivity : Activity() {
 
     private lateinit var preview: LockOverlayView
     private lateinit var container: FrameLayout
-    private lateinit var frame: GuideOverlay
+    private lateinit var frame: ThemeGuideOverlay
+    private lateinit var focus: ThemeEditorFocus
     private lateinit var panel: ThemePanel
     private lateinit var tabBar: LinearLayout
     private lateinit var scroll: ScrollView
+    private lateinit var panelRoot: LinearLayout
     private lateinit var editorPrefs: SharedPreferences
     private var theme = LockTheme()
     private var tab = Tab.UNLOCK
@@ -81,7 +77,9 @@ class ThemeEditorActivity : Activity() {
         container = findViewById(R.id.editor_preview)
         tabBar = findViewById(R.id.editor_tabs)
         scroll = findViewById(R.id.editor_scroll)
-        panel = ThemePanel(this, findViewById(R.id.editor_panel))
+        scroll.isFocusable = false
+        panelRoot = findViewById(R.id.editor_panel)
+        panel = ThemePanel(this, panelRoot)
         panel.usedColors = ::usedColors
         panel.isSectionOpen = { key, open -> editorPrefs.getBoolean(SECTION_PREFIX + key, open) }
         panel.onSectionToggle = { key ->
@@ -93,25 +91,23 @@ class ThemeEditorActivity : Activity() {
 
         preview = LayoutInflater.from(this).inflate(R.layout.activity_lock, container, false) as LockOverlayView
         preview.interactive = false
+        preview.isFocusable = false
+        preview.isFocusableInTouchMode = false
         preview.pivotX = 0f
         preview.pivotY = 0f
         preview.clipBounds = Rect(0, 0, screenW, screenH)
         container.addView(preview, FrameLayout.LayoutParams(screenW, screenH))
-        frame = GuideOverlay()
+        frame = ThemeGuideOverlay(this, guideState)
+        container.clipToOutline = true
         container.addView(frame, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         container.setOnTouchListener { _, event -> onPreviewTouch(event) }
         container.setOnKeyListener { _, keyCode, event -> event.action == KeyEvent.ACTION_DOWN && onPreviewKey(keyCode) }
 
-        HintBarView.attach(this, listOf(
-            listOf(HintPart.Badge(ControllerButton.L1), HintPart.Badge(ControllerButton.R1), HintPart.Text(getString(R.string.te_hint_tabs))),
-            listOf(HintPart.Badge(ControllerButton.L2), HintPart.Badge(ControllerButton.R2), HintPart.Text(getString(R.string.te_hint_size))),
-            HintBarView.hint(ControllerButton.Y, getString(R.string.te_hint_next_item)),
-            HintBarView.hint(ControllerButton.X, getString(R.string.te_hint_test)),
-            HintBarView.hint(ControllerButton.B, getString(R.string.hint_back))
-        ))
+        focus = ThemeEditorFocus(this, container, panel, panelRoot) { tab == Tab.SCREEN || placesTarget }
         buildTabs()
         buildPanel()
-        Dpad.install(this, container)
+        updatePreviewFocus()
+        Dpad.install(this, panel.firstFocusable())
         container.post { layoutPreview() }
     }
 
@@ -150,6 +146,14 @@ class ThemeEditorActivity : Activity() {
         buildTabs()
         buildPanel(resetScroll = true)
         showPreview()
+        updatePreviewFocus()
+    }
+
+    private fun updatePreviewFocus() {
+        val usable = tab == Tab.SCREEN || placesTarget
+        if (!usable && container.hasFocus()) focus.returnToPanel()
+        container.isFocusable = usable
+        focus.refresh()
     }
 
     private fun showPreview() {
@@ -184,17 +188,19 @@ class ThemeEditorActivity : Activity() {
         tab = nextTab
         if (tabChanged) buildTabs()
         buildPanel(resetScroll = tabChanged)
-        if (tabChanged) showPreview()
+        if (tabChanged) {
+            showPreview()
+            updatePreviewFocus()
+        }
     }
 
     private fun buildTabs() {
         tabBar.removeAllViews()
-        val margin = (3 * resources.displayMetrics.density).toInt()
         for (entry in Tab.values()) {
-            val chip = panel.chip(getString(entry.label), entry == tab)
-            chip.setOnClickListener { switchTab(entry) }
-            tabBar.addView(chip, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(margin, margin, margin, margin)
+            tabBar.addView((layoutInflater.inflate(R.layout.te_tab, tabBar, false) as android.widget.Button).apply {
+                setText(entry.label)
+                isActivated = entry == tab
+                setOnClickListener { switchTab(entry) }
             })
         }
     }
@@ -405,8 +411,8 @@ class ThemeEditorActivity : Activity() {
     }
 
     private fun onPreviewSelect(keyCode: Int): Boolean = when (keyCode) {
-        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
-            findViewById<LinearLayout>(R.id.editor_panel).requestFocus()
+        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
+        KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> focus.returnToPanel()
         else -> false
     }
 
@@ -468,7 +474,8 @@ class ThemeEditorActivity : Activity() {
     }
 
     private fun buildPanel(resetScroll: Boolean = false) {
-        val focus = if (resetScroll) null else panel.focusPath()
+        val hadFocus = scroll.hasFocus()
+        val path = if (resetScroll) null else panel.focusPath()
         panel.clear()
         when (tab) {
             Tab.TEMPLATES -> templatesTab()
@@ -478,7 +485,8 @@ class ThemeEditorActivity : Activity() {
             Tab.SCREEN -> screenTab()
             Tab.THEME -> themeTab()
         }
-        panel.restoreFocus(focus)
+        panel.restoreFocus(path)
+        if (hadFocus && !panelRoot.hasFocus()) panel.firstFocusable()?.requestFocus()
         if (resetScroll) scroll.scrollTo(0, 0)
         frame.invalidate()
     }
@@ -872,11 +880,9 @@ class ThemeEditorActivity : Activity() {
     }
 
     private fun confirmReset() {
-        AlertDialog.Builder(this)
-            .setMessage(R.string.te_reset_confirm)
-            .setPositiveButton(R.string.te_reset) { _, _ -> resetTheme() }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        Modal.confirm(currentFocus ?: panelRoot, getString(R.string.te_reset), getString(R.string.te_reset_confirm), getString(R.string.te_reset)) {
+            resetTheme()
+        }
     }
 
     private fun resetTheme() {
@@ -931,10 +937,10 @@ class ThemeEditorActivity : Activity() {
                     if (tab == Tab.SCREEN) buildPanel()
                 }
             }
-            EXPORT_THEME -> background({ ThemeArchive.export(this, uri) }) { ok ->
+            EXPORT_THEME -> ThemeAssets.inBackground(this, { ThemeArchive.export(this, uri) }) { ok ->
                 toast(if (ok) R.string.te_exported else R.string.te_export_failed)
             }
-            PICK_THEME -> background({ ThemeArchive.import(this, uri) }) { ok ->
+            PICK_THEME -> ThemeAssets.inBackground(this, { ThemeArchive.import(this, uri) }) { ok ->
                 if (ok) {
                     theme = LockTheme.load(this)
                     target = Target.Indicator
@@ -948,10 +954,10 @@ class ThemeEditorActivity : Activity() {
         }
     }
 
-    private fun importIcons(uris: List<Uri>, state: String) = background({ uris.take(IndicatorTheme.MAX_COUNT).mapNotNull { saveImage(it, ICON_MAX_PX) } }) { names ->
+    private fun importIcons(uris: List<Uri>, state: String) = ThemeAssets.inBackground(this, { uris.take(IndicatorTheme.MAX_COUNT).mapNotNull { ThemeAssets.saveImage(this, it, ICON_MAX_PX) } }) { names ->
         if (names.isEmpty()) {
             toast(R.string.appearance_import_failed)
-            return@background
+            return@inBackground
         }
         updateIndicator { ind ->
             val icons = names.map { ThemeIcon(ThemeIcon.FILE_PREFIX + it, tint = false) }
@@ -959,10 +965,10 @@ class ThemeEditorActivity : Activity() {
         }
     }
 
-    private fun importElementImages(uris: List<Uri>, id: Long) = background({ uris.mapNotNull { saveImage(it, ELEMENT_IMAGE_MAX_PX) } }) { names ->
+    private fun importElementImages(uris: List<Uri>, id: Long) = ThemeAssets.inBackground(this, { uris.mapNotNull { ThemeAssets.saveImage(this, it, ELEMENT_IMAGE_MAX_PX) } }) { names ->
         if (names.isEmpty()) {
             toast(R.string.appearance_import_failed)
-            return@background
+            return@inBackground
         }
         when {
             id == NEW_ELEMENT -> addElement(ThemeElement.TYPE_IMAGE, names).also {
@@ -978,25 +984,7 @@ class ThemeEditorActivity : Activity() {
         if (requestCode == BLUETOOTH_REQUEST) refreshPreview()
     }
 
-    private fun saveImage(uri: Uri, maxPx: Int): String? = try {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= maxPx || bounds.outHeight / (sample * 2) >= maxPx) sample *= 2
-        val bitmap = contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-        }
-        bitmap?.let {
-            val name = "image_${System.nanoTime()}.png"
-            LockTheme.assetFile(this, name).outputStream().use { out -> it.compress(Bitmap.CompressFormat.PNG, 100, out) }
-            it.recycle()
-            name
-        }
-    } catch (_: Exception) {
-        null
-    }
-
-    private fun importFont(uri: Uri, id: Long) = background({ copyAsset(uri, "font", FONT_MAX_BYTES) }) { name ->
+    private fun importFont(uri: Uri, id: Long) = ThemeAssets.inBackground(this, { ThemeAssets.copy(this, uri, "font", FONT_MAX_BYTES) }) { name ->
         val valid = name != null && try {
             android.graphics.Typeface.createFromFile(LockTheme.assetFile(this, name)) != null
         } catch (_: Exception) {
@@ -1005,15 +993,15 @@ class ThemeEditorActivity : Activity() {
         if (!valid) {
             name?.let { LockTheme.assetFile(this, it).delete() }
             toast(R.string.te_font_failed)
-            return@background
+            return@inBackground
         }
         updateElement(id, rebuild = true) { it.copy(font = ThemeIcon.FILE_PREFIX + name) }
     }
 
-    private fun importSound(uri: Uri, slot: String) = background({ copyAsset(uri, "sound", SOUND_MAX_BYTES) }) { name ->
+    private fun importSound(uri: Uri, slot: String) = ThemeAssets.inBackground(this, { ThemeAssets.copy(this, uri, "sound", SOUND_MAX_BYTES) }) { name ->
         if (name == null) {
             toast(R.string.te_sound_failed)
-            return@background
+            return@inBackground
         }
         val value = ThemeIcon.FILE_PREFIX + name
         update(rebuild = true) { t ->
@@ -1025,81 +1013,22 @@ class ThemeEditorActivity : Activity() {
         }
     }
 
-    private fun copyAsset(uri: Uri, prefix: String, limit: Long): String? = try {
-        val name = "${prefix}_${System.currentTimeMillis()}"
-        val target = LockTheme.assetFile(this, name)
-        var total = 0L
-        contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { out ->
-                val buffer = ByteArray(32 * 1024)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    total += read
-                    if (total > limit) throw IllegalStateException("too large")
-                    out.write(buffer, 0, read)
-                }
-            }
-        }
-        name.takeIf { total > 0 }
-    } catch (_: Exception) {
-        null
-    }
-
-    private fun <T> background(work: () -> T, done: (T) -> Unit) {
-        Thread {
-            val result = work()
-            runOnUiThread { if (!isDestroyed) done(result) }
-        }.start()
-    }
-
     private fun toast(res: Int) = Toast.makeText(this, res, Toast.LENGTH_SHORT).show()
 
-    private inner class GuideOverlay : View(this@ThemeEditorActivity) {
-        private val density = resources.displayMetrics.density
-        private val selection = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2 * density
-            color = 0xFF7C4DFF.toInt()
-            pathEffect = DashPathEffect(floatArrayOf(12f, 8f), 0f)
-        }
-        private val gridPaint = Paint().apply {
-            strokeWidth = density
-            color = 0x33FFFFFF
-        }
-        private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            strokeWidth = 1.5f * density
-            color = 0xFFFF4FD8.toInt()
-        }
+    private val guideState = object : ThemeGuideOverlay.State {
+        override val previewLeft get() = preview.translationX
+        override val previewTop get() = preview.translationY
+        override val previewScale get() = this@ThemeEditorActivity.previewScale
+        override val screenW get() = this@ThemeEditorActivity.screenW
+        override val screenH get() = this@ThemeEditorActivity.screenH
+        override val grid get() = if (placesTarget) gridDivisions else 0
+        override val guideX get() = this@ThemeEditorActivity.guideX
+        override val guideY get() = this@ThemeEditorActivity.guideY
 
-        override fun onDraw(canvas: Canvas) {
-            val left = preview.translationX
-            val top = preview.translationY
-            val w = screenW * previewScale
-            val h = screenH * previewScale
-            val grid = if (tab == Tab.UNLOCK || tab == Tab.ITEMS) gridDivisions else 0
-            if (grid > 0) {
-                for (k in 1 until grid) {
-                    canvas.drawLine(left + w * k / grid, top, left + w * k / grid, top + h, gridPaint)
-                    canvas.drawLine(left, top + h * k / grid, left + w, top + h * k / grid, gridPaint)
-                }
-            }
-            guideX?.let { canvas.drawLine(left + w * it, top, left + w * it, top + h, guidePaint) }
-            guideY?.let { canvas.drawLine(left, top + h * it, left + w, top + h * it, guidePaint) }
+        override fun selection(): Rect? {
             val shown = (tab == Tab.UNLOCK && target == Target.Indicator) ||
                 (tab == Tab.ITEMS && (target as? Target.Element)?.let { t -> screenElements().any { it.id == t.id } } == true)
-            if (!shown) return
-            val rect = targetRect(target) ?: return
-            val pad = 6 * density
-            canvas.drawRoundRect(
-                RectF(
-                    rect.left * previewScale + left - pad,
-                    rect.top * previewScale + top - pad,
-                    rect.right * previewScale + left + pad,
-                    rect.bottom * previewScale + top + pad
-                ),
-                pad, pad, selection
-            )
+            return if (shown) targetRect(target) else null
         }
     }
 

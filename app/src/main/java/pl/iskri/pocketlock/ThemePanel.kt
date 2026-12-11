@@ -1,36 +1,40 @@
 package pl.iskri.pocketlock
 
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
-import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
 import kotlin.math.roundToInt
 
 class ThemePanel(private val context: Context, private val root: LinearLayout) {
 
     private val density = context.resources.displayMetrics.density
+    private val inflater = LayoutInflater.from(context)
+    private var card: LinearLayout? = null
     var usedColors: () -> List<Int> = { emptyList() }
     var usedImages: () -> List<String> = { emptyList() }
     var isSectionOpen: (String, Boolean) -> Boolean = { _, open -> open }
     var onSectionToggle: (String) -> Unit = {}
 
-    fun clear() = root.removeAllViews()
+    fun clear() {
+        root.removeAllViews()
+        card = null
+    }
 
     fun focusPath(): List<Int>? {
         var view = root.findFocus() ?: return null
@@ -51,219 +55,238 @@ class ThemePanel(private val context: Context, private val root: LinearLayout) {
         if (view !== root) view.requestFocus()
     }
 
+    fun firstFocusable(): View? = firstFocusable(root)
+
+    private fun firstFocusable(view: View): View? {
+        if (view.visibility != View.VISIBLE) return null
+        if (view.isFocusable && view !== root) return view
+        if (view is ViewGroup) for (i in 0 until view.childCount) firstFocusable(view.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    private fun body(): LinearLayout = card ?: LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        background = context.getDrawable(R.drawable.bg_card)
+        setPadding(dp(8), dp(8), dp(8), dp(8))
+        clipChildren = false
+        clipToPadding = false
+        root.addView(this, matchWrap().apply { topMargin = dp(4) })
+        card = this
+    }
+
+    private fun add(view: View, params: ViewGroup.LayoutParams = matchWrap()) = body().addView(view, params)
+
+    private fun shortLabel(label: String) = label.substringBefore(" ·")
+
+    private fun matchWrap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+    private fun subLabel(text: String) = TextView(context).apply {
+        this.text = text
+        setTextAppearance(R.style.TextAppearance_Pocket_Secondary)
+        setTextColor(context.getColor(R.color.text_primary))
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setPadding(dp(16), dp(12), dp(16), dp(4))
+    }
+
     fun header(text: String) {
+        if (card != null) {
+            add(subLabel(text))
+            return
+        }
         root.addView(TextView(context).apply {
             this.text = text
-            setTextColor(0xFFE2E2EA.toInt())
-            textSize = 16f
-            paint.isFakeBoldText = true
-            setPadding(0, dp(14), 0, dp(4))
+            setTextAppearance(R.style.TextAppearance_Pocket_Section)
+            setPadding(dp(16), dp(16), dp(16), dp(4))
         })
     }
 
     fun section(key: String, title: String, defaultOpen: Boolean = false, summary: String? = null): Boolean {
         val open = isSectionOpen(key, defaultOpen)
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            isFocusable = true
-            isClickable = true
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = android.graphics.drawable.StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_focused), sectionBackground(0xFF3A3150.toInt(), 0xFF9D7BFF.toInt()))
-                addState(intArrayOf(), sectionBackground(if (open) 0xFF2C2840.toInt() else 0xFF22222C.toInt(), 0x22FFFFFF))
-            }
-            setOnClickListener { onSectionToggle(key) }
-        }
-        row.addView(TextView(context).apply {
-            text = if (open) "▾" else "▸"
-            setTextColor(0xFF9D7BFF.toInt())
-            textSize = 16f
-            setPadding(0, 0, dp(10), 0)
-        })
-        row.addView(TextView(context).apply {
-            text = title
-            setTextColor(Color.WHITE)
-            textSize = 17f
-            paint.isFakeBoldText = true
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        if (!summary.isNullOrBlank()) {
-            row.addView(TextView(context).apply {
-                text = summary
-                setTextColor(0xFF9A9AA8.toInt())
-                textSize = 13f
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                maxWidth = dp(180)
-                setPadding(dp(8), 0, 0, 0)
-            })
-        }
-        root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(8)
-        })
+        val row = topRow(title, summary, R.drawable.ic_chevron_right)
+        row.findViewById<View>(R.id.section_chevron).rotation = if (open) 90f else 0f
+        row.setTag(R.id.te_hint, context.getString(if (open) R.string.hint_collapse else R.string.hint_expand))
+        row.setOnClickListener { onSectionToggle(key) }
         return open
     }
 
-    fun card(title: String, description: String, accent: Int, thumbnail: android.graphics.Bitmap?, onClick: () -> Unit) {
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            isFocusable = true
-            isClickable = true
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            background = android.graphics.drawable.StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_focused), sectionBackground(0xFF3A3150.toInt(), 0xFF9D7BFF.toInt()))
-                addState(intArrayOf(), sectionBackground(0xFF22222C.toInt(), accent))
-            }
-            setOnClickListener { onClick() }
+    fun choiceRow(title: String, labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+        val current = selected.coerceIn(0, (labels.size - 1).coerceAtLeast(0))
+        val row = topRow(title, labels.getOrNull(current)?.let(::shortLabel), R.drawable.ic_spinner_arrow)
+        row.findViewById<TextView>(R.id.section_title).setTextAppearance(R.style.TextAppearance_Pocket_Row)
+        row.findViewById<TextView>(R.id.section_summary).apply {
+            setTextColor(context.getColor(R.color.text_primary))
+            maxWidth = Int.MAX_VALUE
         }
-        if (thumbnail != null) {
-            row.addView(ImageView(context).apply {
-                setImageBitmap(thumbnail)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                clipToOutline = true
-                outlineProvider = object : android.view.ViewOutlineProvider() {
-                    override fun getOutline(view: View, outline: android.graphics.Outline) {
-                        outline.setRoundRect(0, 0, view.width, view.height, dp(8).toFloat())
-                    }
-                }
-            }, LinearLayout.LayoutParams(dp(112), dp(63)).apply { marginEnd = dp(14) })
-        }
-        val card = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        row.addView(card, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        card.addView(TextView(context).apply {
-            text = title
-            setTextColor(accent or 0xFF000000.toInt())
-            textSize = 17f
-            paint.isFakeBoldText = true
-        })
-        card.addView(TextView(context).apply {
-            text = description
-            setTextColor(0xFFB8B8C4.toInt())
-            textSize = 13f
-            setPadding(0, dp(2), 0, 0)
-        })
-        root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(8)
-        })
+        row.setTag(R.id.te_hint, context.getString(R.string.hint_choose))
+        row.setOnClickListener { OptionPicker.show(row, labels, current) { if (it != current) onSelect(it) } }
     }
 
-    private fun sectionBackground(fill: Int, stroke: Int) = GradientDrawable().apply {
-        cornerRadius = dp(12).toFloat()
-        setColor(fill)
-        setStroke(dp(1), stroke)
+    fun actionRow(title: String, hint: String, onClick: () -> Unit) {
+        val row = topRow(title, null, R.drawable.ic_chevron_right)
+        row.findViewById<TextView>(R.id.section_title).setTextAppearance(R.style.TextAppearance_Pocket_Row)
+        row.setTag(R.id.te_hint, hint)
+        row.setOnClickListener { onClick() }
+    }
+
+    private fun topRow(title: String, summary: String?, icon: Int): View {
+        card = null
+        val row = inflater.inflate(R.layout.te_section, root, false)
+        row.findViewById<TextView>(R.id.section_title).text = title
+        row.findViewById<TextView>(R.id.section_summary).apply {
+            text = summary
+            visibility = if (summary.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
+        row.findViewById<ImageView>(R.id.section_chevron).setImageResource(icon)
+        root.addView(row)
+        return row
+    }
+
+    fun card(title: String, description: String, accent: Int, thumbnail: android.graphics.Bitmap?, onClick: () -> Unit) {
+        val row = inflater.inflate(R.layout.te_template_row, body(), false)
+        row.findViewById<ImageView>(R.id.template_thumb).apply {
+            if (thumbnail == null) visibility = View.GONE else setImageBitmap(thumbnail)
+            clipToOutline = true
+        }
+        row.findViewById<TextView>(R.id.template_title).apply {
+            text = title
+            setTextColor(accent or 0xFF000000.toInt())
+        }
+        row.findViewById<TextView>(R.id.template_description).text = description
+        row.setOnClickListener { onClick() }
+        add(row)
     }
 
     fun note(text: String) {
-        root.addView(TextView(context).apply {
+        add(TextView(context).apply {
             this.text = text
-            setTextColor(0xFF9A9AA8.toInt())
-            textSize = 13f
-            setPadding(0, dp(2), 0, dp(4))
+            setTextAppearance(R.style.TextAppearance_Pocket_Secondary)
+            setPadding(dp(16), dp(6), dp(16), dp(6))
         })
     }
 
     fun slider(label: String, min: Float, max: Float, value: Float, format: (Float) -> String, onChange: (Float) -> Unit) {
-        val title = TextView(context).apply {
-            setTextColor(0xFFCCCCCC.toInt())
-            textSize = 14f
-            setPadding(0, dp(10), 0, 0)
-            text = "$label: ${format(value)}"
+        val row = inflater.inflate(R.layout.item_slider_row, body(), false)
+        row.findViewById<TextView>(R.id.slider_title).text = label
+        val shown = row.findViewById<TextView>(R.id.slider_value)
+        val bar = row.findViewById<SeekBar>(R.id.slider_bar)
+        fun valueAt(progress: Int) = min + (max - min) * progress / STEPS
+        bar.max = STEPS
+        bar.progress = (((value - min) / (max - min)) * STEPS).roundToInt().coerceIn(0, STEPS)
+        shown.text = format(value)
+        fun apply(progress: Int) {
+            val v = valueAt(progress)
+            shown.text = format(v)
+            onChange(v)
         }
-        val bar = SeekBar(context).apply {
-            this.max = STEPS
-            progress = (((value - min) / (max - min)) * STEPS).roundToInt().coerceIn(0, STEPS)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    if (!fromUser) return
-                    val v = min + (max - min) * progress / STEPS
-                    title.text = "$label: ${format(v)}"
-                    onChange(v)
-                }
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) apply(progress)
+            }
 
-                override fun onStartTrackingTouch(bar: SeekBar?) {}
-                override fun onStopTrackingTouch(bar: SeekBar?) {}
-            })
+            override fun onStartTrackingTouch(bar: SeekBar?) {}
+            override fun onStopTrackingTouch(bar: SeekBar?) {}
+        })
+        row.setTag(R.id.te_slider, true)
+        row.setOnKeyListener { _, keyCode, event ->
+            val direction = when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> -1
+                KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+                else -> return@setOnKeyListener false
+            }
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                val step = KEY_STEP * (1 + event.repeatCount / 4).coerceAtMost(5)
+                val progress = (bar.progress + direction * step).coerceIn(0, STEPS)
+                if (progress != bar.progress) {
+                    bar.progress = progress
+                    apply(progress)
+                }
+            }
+            true
         }
-        root.addView(title)
-        root.addView(bar)
+        add(row)
     }
 
     fun checkbox(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-        root.addView(CheckBox(context).apply {
-            text = label
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            isChecked = checked
-            setOnCheckedChangeListener { _, value -> onChange(value) }
-        })
+        val row = inflater.inflate(R.layout.te_row_switch, body(), false)
+        row.findViewById<TextView>(R.id.row_title).text = label
+        val toggle = row.findViewById<Switch>(R.id.row_switch)
+        toggle.isChecked = checked
+        row.setOnClickListener {
+            toggle.toggle()
+            onChange(toggle.isChecked)
+        }
+        add(row)
     }
 
     fun spinner(label: String, labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-        root.addView(TextView(context).apply {
-            text = label
-            setTextColor(0xFFCCCCCC.toInt())
-            textSize = 14f
-            setPadding(0, dp(10), 0, dp(4))
-        })
-        root.addView(Spinner(context).apply {
-            setBackgroundResource(R.drawable.bg_spinner)
-            setPopupBackgroundResource(R.drawable.bg_spinner_popup)
-            adapter = ArrayAdapter(context, R.layout.spinner_item, labels).apply {
-                setDropDownViewResource(R.layout.spinner_dropdown_item)
-            }
-            setSelection(selected.coerceIn(0, (labels.size - 1).coerceAtLeast(0)), false)
-            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                var first = true
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    if (first) {
-                        first = false
-                        if (position == selected) return
-                    }
-                    onSelect(position)
-                }
-
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
-            }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val row = inflater.inflate(R.layout.te_row_value, body(), false)
+        val title = row.findViewById<TextView>(R.id.row_title)
+        val value = row.findViewById<TextView>(R.id.row_value)
+        title.text = label
+        val current = selected.coerceIn(0, (labels.size - 1).coerceAtLeast(0))
+        value.text = labels.getOrNull(current)?.let(::shortLabel)
+        value.contentDescription = context.getString(R.string.hint_choose)
+        row.setOnClickListener {
+            OptionPicker.show(row, labels, current) { if (it != current) onSelect(it) }
+        }
+        add(row)
     }
 
     fun textField(label: String, value: String, hint: String, onChange: (String) -> Unit) {
-        root.addView(TextView(context).apply {
-            text = label
-            setTextColor(0xFFCCCCCC.toInt())
-            textSize = 14f
-            setPadding(0, dp(10), 0, 0)
-        })
-        root.addView(EditText(context).apply {
-            setText(value)
-            this.hint = hint
-            setTextColor(Color.WHITE)
-            setHintTextColor(0xFF6A6A78.toInt())
+        add(subLabel(label))
+        add(field(value, hint, onChange).apply {
             inputType = InputType.TYPE_CLASS_TEXT
             isSingleLine = true
+        })
+    }
+
+    fun multilineField(label: String, value: String, hint: String, onChange: (String) -> Unit) {
+        add(subLabel(label))
+        add(field(value, hint, onChange).apply {
+            typeface = Typeface.MONOSPACE
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            isSingleLine = false
+            minLines = 3
+            maxLines = 10
+            gravity = Gravity.TOP or Gravity.START
+        })
+    }
+
+    private fun field(value: String, hint: String, onChange: (String) -> Unit): EditText =
+        (inflater.inflate(R.layout.te_text_field, body(), false) as EditText).apply {
+            setText(value)
+            this.hint = hint
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) = onChange(s?.toString().orEmpty())
             })
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
+    private fun flow() = FlowLayout(context).apply {
+        setPadding(dp(4), dp(4), dp(4), dp(4))
+        clipChildren = false
+        clipToPadding = false
     }
 
+    private fun tileParams(size: Int) = ViewGroup.MarginLayoutParams(dp(size), dp(size)).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+
+    private fun wrapParams() = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        .apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+
     fun buttons(vararg entries: Pair<String, () -> Unit>) {
-        val row = FlowLayout(context)
+        val row = flow()
         for ((label, action) in entries) {
-            row.addView(Button(context).apply {
+            row.addView((inflater.inflate(R.layout.te_button, row, false) as Button).apply {
                 text = label
-                isAllCaps = false
                 setOnClickListener { action() }
-            })
+            }, wrapParams())
         }
-        root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        add(row)
     }
 
     fun swatches(current: Int, onPick: (Int) -> Unit) {
-        val row = FlowLayout(context)
+        val row = flow()
         val palette = ColorPalette.COLORS.map { it and 0xFFFFFF }.toSet()
         val custom = (usedColors() + current).map { (it and 0xFFFFFF) or 0xFF000000.toInt() }
             .distinct()
@@ -272,298 +295,114 @@ class ThemePanel(private val context: Context, private val root: LinearLayout) {
             val selected = (color and 0xFFFFFF) == (current and 0xFFFFFF)
             row.addView(View(context).apply {
                 isFocusable = true
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(color)
-                    setStroke(if (selected) dp(3) else dp(1), if (selected) Color.WHITE else 0x33FFFFFF)
-                }
+                foreground = context.getDrawable(R.drawable.swatch_ring)
+                background = swatch(color, if (selected) Color.WHITE else 0x33FFFFFF, if (selected) 3 else 1)
                 setOnClickListener { onPick((color and 0xFFFFFF) or (current and 0xFF000000.toInt())) }
-            }, ViewGroup.MarginLayoutParams(dp(34), dp(34)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+            }, tileParams(SWATCH_DP))
         }
         row.addView(TextView(context).apply {
             isFocusable = true
             text = "+"
-            gravity = android.view.Gravity.CENTER
+            gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             textSize = 18f
             contentDescription = context.getString(R.string.te_custom_color)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
+            foreground = context.getDrawable(R.drawable.swatch_ring)
+            background = swatch(0, 0x33FFFFFF, 1).apply {
                 colors = intArrayOf(0xFFFF5252.toInt(), 0xFFFFEB3B.toInt(), 0xFF4CAF50.toInt(), 0xFF2196F3.toInt(), 0xFFE040FB.toInt())
                 gradientType = GradientDrawable.SWEEP_GRADIENT
-                setStroke(dp(1), 0x33FFFFFF)
             }
             setOnClickListener { pickColor(current, onPick) }
-        }, ViewGroup.MarginLayoutParams(dp(34), dp(34)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
-        root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }, tileParams(SWATCH_DP))
+        add(row)
         slider(context.getString(R.string.appearance_alpha), 0f, 1f, Color.alpha(current) / 255f, { "${(it * 100).roundToInt()}%" }) {
             onPick((current and 0xFFFFFF) or ((it * 255).roundToInt().coerceIn(0, 255) shl 24))
         }
     }
 
-    fun pickColor(current: Int, onPick: (Int) -> Unit) {
-        val hsv = FloatArray(3).also { Color.colorToHSV(current, it) }
-        var alpha = Color.alpha(current)
-        val swatch = View(context)
-        val hex = EditText(context).apply {
-            setTextColor(Color.WHITE)
-            isSingleLine = true
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        }
-        val layout = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), 0)
-        }
-        fun color() = Color.HSVToColor(alpha, hsv)
-        var syncing = false
-        fun refresh(fromHex: Boolean = false) {
-            swatch.background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
-                setColor(color())
-                setStroke(dp(1), 0x55FFFFFF)
-            }
-            if (!fromHex) {
-                syncing = true
-                hex.setText("#%08X".format(color()))
-                syncing = false
-            }
-        }
-        val bars = mutableListOf<Pair<SeekBar, () -> Int>>()
-        fun bar(label: Int, max: Int, value: () -> Int, set: (Int) -> Unit) {
-            layout.addView(TextView(context).apply {
-                setText(label)
-                setTextColor(0xFFCCCCCC.toInt())
-                setPadding(0, dp(8), 0, 0)
-            })
-            layout.addView(SeekBar(context).apply {
-                this.max = max
-                progress = value()
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
-                        if (!fromUser) return
-                        set(progress)
-                        refresh()
-                    }
-
-                    override fun onStartTrackingTouch(bar: SeekBar?) {}
-                    override fun onStopTrackingTouch(bar: SeekBar?) {}
-                })
-            }.also { bars += it to value })
-        }
-        layout.addView(swatch, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
-        bar(R.string.te_hue, 360, { hsv[0].roundToInt() }) { hsv[0] = it.toFloat() }
-        bar(R.string.te_saturation, 100, { (hsv[1] * 100).roundToInt() }) { hsv[1] = it / 100f }
-        bar(R.string.te_brightness, 100, { (hsv[2] * 100).roundToInt() }) { hsv[2] = it / 100f }
-        bar(R.string.te_transparency, 255, { 255 - alpha }) { alpha = 255 - it }
-        layout.addView(hex)
-        hex.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (syncing) return
-                val parsed = try {
-                    Color.parseColor(s.toString().trim().let { if (it.startsWith("#")) it else "#$it" })
-                } catch (_: Exception) {
-                    return
-                }
-                Color.colorToHSV(parsed, hsv)
-                alpha = Color.alpha(parsed)
-                bars.forEach { (bar, value) -> bar.progress = value() }
-                refresh(fromHex = true)
-            }
-        })
-        refresh()
-        android.app.AlertDialog.Builder(context)
-            .setTitle(R.string.te_custom_color)
-            .setView(android.widget.ScrollView(context).apply { addView(layout) })
-            .setPositiveButton(android.R.string.ok) { _, _ -> onPick(color()) }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+    private fun swatch(fill: Int, stroke: Int, strokeDp: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(fill)
+        setStroke(dp(strokeDp), stroke)
     }
 
-    fun multilineField(label: String, value: String, hint: String, onChange: (String) -> Unit) {
-        root.addView(TextView(context).apply {
-            text = label
-            setTextColor(0xFFCCCCCC.toInt())
-            textSize = 14f
-            setPadding(0, dp(10), 0, 0)
-        })
-        root.addView(EditText(context).apply {
-            setText(value)
-            this.hint = hint
-            setTextColor(Color.WHITE)
-            setHintTextColor(0xFF6A6A78.toInt())
-            typeface = android.graphics.Typeface.MONOSPACE
-            textSize = 14f
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            isSingleLine = false
-            minLines = 3
-            maxLines = 10
-            gravity = android.view.Gravity.TOP or android.view.Gravity.START
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable?) = onChange(s?.toString().orEmpty())
-            })
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-    }
+    fun pickColor(current: Int, onPick: (Int) -> Unit) = ThemeColorDialog.show(context, current, onPick)
 
     fun chips(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
-        val row = FlowLayout(context)
+        val row = flow()
         labels.forEachIndexed { index, label ->
-            row.addView(chip(label, index == selected).apply { setOnClickListener { onPick(index) } })
+            row.addView((inflater.inflate(R.layout.te_choice_chip, row, false) as Button).apply {
+                text = label
+                isActivated = index == selected
+                setTag(R.id.te_hint, context.getString(R.string.hint_pick))
+                setOnClickListener { onPick(index) }
+            }, wrapParams())
         }
-        root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-    }
-
-    fun chip(label: String, selected: Boolean): Button = Button(context).apply {
-        text = label
-        isAllCaps = false
-        setTextColor(Color.WHITE)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(18).toFloat()
-            setColor(if (selected) 0xFF5B3BCC.toInt() else 0xFF2A2A36.toInt())
-            setStroke(dp(1), if (selected) 0xFF9D7BFF.toInt() else 0x33FFFFFF)
-        }
-        minHeight = dp(40)
-        minimumHeight = dp(40)
-        setPadding(dp(14), 0, dp(14), 0)
-        layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+        add(row)
     }
 
     fun anchorPad(onPick: (Int, Int) -> Unit) {
-        val pad = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val pad = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            clipChildren = false
+        }
         for (row in 0..2) {
-            val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            val line = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                clipChildren = false
+            }
             for (column in 0..2) {
-                line.addView(Button(context).apply {
+                line.addView((inflater.inflate(R.layout.te_button, line, false) as Button).apply {
                     text = ANCHOR_GLYPHS[row * 3 + column]
                     textSize = 18f
                     setOnClickListener { onPick(column, row) }
-                }, LinearLayout.LayoutParams(dp(64), dp(52)))
+                }, LinearLayout.LayoutParams(dp(64), dp(44)).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
             }
             pad.addView(line)
         }
-        root.addView(pad)
+        add(pad)
     }
 
     fun shapePicker(selected: List<ThemeIcon>, onPick: (String) -> Unit) {
-        val row = FlowLayout(context)
+        val row = flow()
         for (shape in ThemeShapes.ALL) {
             row.addView(ShapeButton(context, shape, selected.any { it.source == shape }).apply {
                 setOnClickListener { onPick(shape) }
-            }, ViewGroup.MarginLayoutParams(dp(44), dp(44)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+            }, tileParams(TILE_DP))
         }
         for (name in usedImages().distinct()) {
-            row.addView(thumbnail(name, selected.any { it.imageFile == name }) { onPick(ThemeIcon.FILE_PREFIX + name) },
-                ViewGroup.MarginLayoutParams(dp(44), dp(44)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+            row.addView(thumbnail(name, selected.any { it.imageFile == name }) { onPick(ThemeIcon.FILE_PREFIX + name) }, tileParams(TILE_DP))
         }
-        root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        add(row)
     }
 
     fun imageStrip(names: List<String>, onTap: ((Int) -> Unit)?) {
-        val row = FlowLayout(context)
+        val row = flow()
         names.forEachIndexed { index, name ->
-            row.addView(thumbnail(name, false, onTap?.let { { it(index) } }),
-                ViewGroup.MarginLayoutParams(dp(56), dp(56)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+            row.addView(thumbnail(name, false, onTap?.let { { it(index) } }), tileParams(56))
         }
-        root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        add(row)
     }
 
-    private fun thumbnail(name: String, selected: Boolean, onClick: (() -> Unit)?) = android.widget.ImageView(context).apply {
+    private fun thumbnail(name: String, selected: Boolean, onClick: (() -> Unit)?) = ImageView(context).apply {
         isFocusable = onClick != null
-        scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+        scaleType = ImageView.ScaleType.CENTER_CROP
         setPadding(dp(5), dp(5), dp(5), dp(5))
         cropToPadding = true
         contentDescription = context.getString(R.string.te_image)
         setImageBitmap(ThemeImages.decode(LockTheme.assetFile(context, name), dp(56)))
-        background = GradientDrawable().apply {
-            cornerRadius = dp(8).toFloat()
-            setColor(if (selected) 0xFF3A3150.toInt() else 0xFF22222C.toInt())
-            setStroke(if (selected) dp(2) else dp(1), if (selected) 0xFF7C4DFF.toInt() else 0x33FFFFFF)
-        }
+        background = tileBackground(context, selected)
         onClick?.let { action -> setOnClickListener { action() } }
     }
 
     private fun dp(value: Int) = (value * density).roundToInt()
 
-    private class FlowLayout(context: Context) : ViewGroup(context) {
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val maxWidth = MeasureSpec.getSize(widthMeasureSpec)
-            var x = 0
-            var y = 0
-            var lineHeight = 0
-            for (i in 0 until childCount) {
-                val child = getChildAt(i)
-                measureChildWithMargins(child, widthMeasureSpec, 0, heightMeasureSpec, 0)
-                val lp = child.layoutParams as MarginLayoutParams
-                val w = child.measuredWidth + lp.leftMargin + lp.rightMargin
-                val h = child.measuredHeight + lp.topMargin + lp.bottomMargin
-                if (x > 0 && x + w > maxWidth) {
-                    x = 0
-                    y += lineHeight
-                    lineHeight = 0
-                }
-                x += w
-                lineHeight = maxOf(lineHeight, h)
-            }
-            setMeasuredDimension(maxWidth, y + lineHeight)
-        }
-
-        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-            var x = 0
-            var y = 0
-            var lineHeight = 0
-            for (i in 0 until childCount) {
-                val child = getChildAt(i)
-                val lp = child.layoutParams as MarginLayoutParams
-                val w = child.measuredWidth + lp.leftMargin + lp.rightMargin
-                val h = child.measuredHeight + lp.topMargin + lp.bottomMargin
-                if (x > 0 && x + w > r - l) {
-                    x = 0
-                    y += lineHeight
-                    lineHeight = 0
-                }
-                child.layout(x + lp.leftMargin, y + lp.topMargin, x + lp.leftMargin + child.measuredWidth, y + lp.topMargin + child.measuredHeight)
-                x += w
-                lineHeight = maxOf(lineHeight, h)
-            }
-        }
-
-        override fun generateDefaultLayoutParams() = MarginLayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
-        override fun generateLayoutParams(p: LayoutParams) = MarginLayoutParams(p)
-        override fun checkLayoutParams(p: LayoutParams) = p is MarginLayoutParams
-    }
-
-    private class ShapeButton(context: Context, private val shape: String, private val selected: Boolean) : View(context) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-        init {
-            isFocusable = true
-            contentDescription = shape
-            background = GradientDrawable().apply {
-                cornerRadius = 8 * resources.displayMetrics.density
-                setColor(if (selected) 0xFF3A3150.toInt() else 0xFF22222C.toInt())
-                setStroke((if (selected) 2 else 1) * resources.displayMetrics.density.toInt(), if (selected) 0xFF7C4DFF.toInt() else 0x33FFFFFF)
-            }
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            val r = minOf(width, height) * 0.3f
-            canvas.save()
-            canvas.translate(width / 2f, height / 2f)
-            paint.color = Color.WHITE
-            paint.style = if (ThemeShapes.isStroked(shape)) Paint.Style.STROKE else Paint.Style.FILL
-            paint.strokeWidth = r * 0.28f
-            paint.strokeCap = Paint.Cap.ROUND
-            canvas.drawPath(ThemeShapes.path(shape, r), paint)
-            canvas.restore()
-        }
-    }
-
     companion object {
         private const val STEPS = 1000
+        private const val KEY_STEP = 20
+        private const val SWATCH_DP = 40
+        private const val TILE_DP = 48
         private val ANCHOR_GLYPHS = listOf("↖", "↑", "↗", "←", "•", "→", "↙", "↓", "↘")
     }
 }

@@ -1,7 +1,6 @@
 package pl.iskri.pocketlock
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -22,6 +21,9 @@ class ButtonsActivity : Activity() {
     private lateinit var list: LinearLayout
     private lateinit var prompt: TextView
     private lateinit var addButton: Button
+    private lateinit var removeAll: Button
+    private lateinit var count: TextView
+    private lateinit var hintBar: HintBarView
     private var listening = false
     private var lastHatKey = 0
 
@@ -32,9 +34,11 @@ class ButtonsActivity : Activity() {
         list = findViewById(R.id.buttons_list)
         prompt = findViewById(R.id.tvCapturePrompt)
         addButton = findViewById(R.id.btnAddButton)
+        removeAll = findViewById(R.id.btnRemoveAll)
+        count = findViewById(R.id.tvButtonsCount)
 
         addButton.setOnClickListener { setListening(!listening) }
-        findViewById<Button>(R.id.btnRemoveAll).setOnClickListener { confirmRemoveAll() }
+        removeAll.setOnClickListener { confirmRemoveAll() }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val content = findViewById<ScrollView>(R.id.buttons_content)
@@ -44,19 +48,20 @@ class ButtonsActivity : Activity() {
                     view.paddingLeft,
                     view.paddingTop,
                     view.paddingRight,
-                    dp(72) + gestureBottom
+                    dp(24) + gestureBottom
                 )
                 insets
             }
         }
 
         rebuildList()
-        HintBarView.attach(this, listOf(
+        hintBar = HintBarView.attach(this, listOf(
             HintBarView.hint(ControllerButton.A, getString(R.string.hint_select)),
             HintBarView.hint(ControllerButton.B, getString(R.string.hint_back)),
             HintBarView.hint(ControllerButton.X, getString(R.string.hint_add_button)),
             HintBarView.hint(ControllerButton.Y, getString(R.string.hint_remove_all))
         ))
+        hintBar.followFocus(window.decorView, getString(R.string.hint_select), SettingsRows::actionLabel)
         Dpad.install(this, addButton)
     }
 
@@ -130,62 +135,46 @@ class ButtonsActivity : Activity() {
             for (keyCode in keys) {
                 list.addView(buttonRow(keyCode))
             }
+            SettingsRows.bind(list)
         }
+        count.text = getString(R.string.buttons_count, keys.size)
+        removeAll.isEnabled = keys.isNotEmpty()
         if (focusedRow >= 0 && list.getChildAt(focusedRow.coerceAtMost(list.childCount - 1))?.requestFocus() != true) {
             addButton.requestFocus()
         }
     }
 
     private fun buttonRow(keyCode: Int): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(4), 0, dp(4))
-        }
-
-        val label = TextView(this).apply {
-            text = ButtonMap.label(keyCode)
-            setTextColor(0xFFFFFFFF.toInt())
-            textSize = 16f
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-
-        val remove = Button(this).apply {
-            text = getString(R.string.btn_remove)
+        val row = layoutInflater.inflate(R.layout.item_button_row, list, false)
+        row.findViewById<TextView>(R.id.button_label).text = ButtonMap.name(keyCode)
+        row.findViewById<TextView>(R.id.button_code).text = getString(R.string.key_code, keyCode)
+        row.findViewById<View>(R.id.button_remove).apply {
             setOnClickListener {
                 Prefs.removeButton(this@ButtonsActivity, keyCode)
                 rebuildList()
             }
         }
-
-        val slot = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT)
-        }
         ButtonMap.badge(keyCode)?.let { part ->
-            slot.addView(BadgeView(this, part, 2.2f), FrameLayout.LayoutParams(
+            row.findViewById<FrameLayout>(R.id.badge_slot).addView(BadgeView(this, part, 2.2f), FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER_VERTICAL
             ))
         }
-
-        row.addView(slot)
-        row.addView(label)
-        row.addView(remove)
         return row
     }
 
     private fun confirmRemoveAll() {
         if (visibleKeys().isEmpty()) return
-        AlertDialog.Builder(this)
-            .setTitle(R.string.remove_all_confirm_title)
-            .setMessage(R.string.remove_all_confirm_message)
-            .setPositiveButton(R.string.btn_remove_all) { _, _ ->
-                Prefs.removeAllButtons(this)
-                rebuildList()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        Modal.confirm(
+            anchor = removeAll,
+            title = getString(R.string.remove_all_confirm_title),
+            message = getString(R.string.remove_all_confirm_message),
+            confirmLabel = getString(R.string.btn_remove_all)
+        ) {
+            Prefs.removeAllButtons(this)
+            rebuildList()
+        }
     }
 
     private fun setListening(value: Boolean) {
@@ -199,8 +188,8 @@ class ButtonsActivity : Activity() {
     }
 
     private fun infoText(text: String): TextView = TextView(this).apply {
-        setTextColor(0xFFAAAAAA.toInt())
-        textSize = 14f
+        setTextAppearance(R.style.TextAppearance_Pocket_Secondary)
+        setPadding(dp(16), dp(16), dp(16), dp(16))
         this.text = text
     }
 

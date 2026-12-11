@@ -12,7 +12,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import kotlin.math.ceil
 
-class HintBarView(context: Context, private val chips: List<List<HintPart>>) : View(context) {
+class HintBarView(context: Context, private var chips: List<List<HintPart>>) : View(context) {
 
     private val density = resources.displayMetrics.density
     private val painter = BadgePainter(density).apply {
@@ -28,7 +28,30 @@ class HintBarView(context: Context, private val chips: List<List<HintPart>>) : V
     private val area = RectF()
 
     init {
-        setBackgroundColor(0xF20B0B12.toInt())
+        setBackgroundColor(0xF20C1014.toInt())
+    }
+
+    fun setChips(updated: List<List<HintPart>>) {
+        if (updated != chips) {
+            chips = updated
+            invalidate()
+        }
+    }
+
+    fun setLabel(button: ControllerButton, label: String) {
+        val updated = chips.map { parts ->
+            if (parts.firstOrNull() == HintPart.Badge(button)) hint(button, label) else parts
+        }
+        if (updated != chips) {
+            chips = updated
+            invalidate()
+        }
+    }
+
+    fun followFocus(root: View, fallback: String, label: (View) -> String?) {
+        root.viewTreeObserver.addOnGlobalFocusChangeListener { _, focused ->
+            setLabel(ControllerButton.A, focused?.let(label) ?: fallback)
+        }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

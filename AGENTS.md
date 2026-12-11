@@ -16,7 +16,7 @@ running the app's build/tests.
 
 ## Project
 
-**Pocket Lock** — a custom Android lock screen for the Retroid Pocket Nova (Android 13, 4:3).
+**Pocket Locker Reborn** — a custom Android lock screen for the Retroid Pocket Nova (Android 13, 4:3).
 Unlock by pressing any button (or tapping the screen) 3 times. Kotlin, no external
 dependencies, minSdk 27, targetSdk 34, compileSdk 35.
 

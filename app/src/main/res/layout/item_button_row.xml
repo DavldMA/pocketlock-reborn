@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Widget.Pocket.Row"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp"
+    android:paddingEnd="@dimen/space_s">
+
+    <FrameLayout
+        android:id="@+id/badge_slot"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="@dimen/space_m"
+        android:minWidth="40dp" />
+
+    <LinearLayout style="@style/Widget.Pocket.RowText">
+
+        <TextView
+            android:id="@+id/button_label"
+            style="@style/Widget.Pocket.RowTitle" />
+
+        <TextView
+            android:id="@+id/button_code"
+            style="@style/Widget.Pocket.RowSummary" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/button_remove"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/bg_icon_button"
+        android:clickable="true"
+        android:padding="12dp"
+        android:contentDescription="@string/btn_remove"
+        android:duplicateParentState="true"
+        android:focusable="false"
+        android:src="@drawable/ic_close"
+        android:tint="@color/icon_remove" />
+</LinearLayout>
