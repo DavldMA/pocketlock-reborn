@@ -17,7 +17,7 @@ object BackgroundMedia {
     private const val MAX_DIMENSION = 4096
 
     fun import(context: Context, uri: Uri, done: (Boolean) -> Unit) {
-        val app = context.applicationContext
+        val app = DualScreen.wrap(context.applicationContext, DualScreen.of(context))
         val mime = app.contentResolver.getType(uri).orEmpty()
         Thread {
             val type = when {
@@ -44,7 +44,7 @@ object BackgroundMedia {
     }
 
     fun useBitmap(context: Context, bitmap: Bitmap, done: () -> Unit) {
-        val app = context.applicationContext
+        val app = DualScreen.wrap(context.applicationContext, DualScreen.of(context))
         Thread {
             val saved = saveBackground(app, bitmap)
             bitmap.recycle()

@@ -427,32 +427,33 @@ data class LockTheme(
 
     companion object {
         const val VERSION = 1
-        private const val THEME_FILE = "theme.json"
+        const val THEME_FILE = "theme.json"
         private const val ASSET_DIR = "theme"
 
-        @Volatile
-        private var cached: LockTheme? = null
+        private val cached = arrayOfNulls<LockTheme>(ThemeScreen.entries.size)
 
-        fun assetDir(context: Context): File = File(context.filesDir, ASSET_DIR).apply { mkdirs() }
+        fun assetDir(context: Context): File = File(DualScreen.filesDir(context), ASSET_DIR).apply { mkdirs() }
 
         fun assetFile(context: Context, name: String): File = File(assetDir(context), File(name).name)
 
         fun load(context: Context): LockTheme {
-            cached?.let { return it }
-            val file = File(context.filesDir, THEME_FILE)
+            val slot = DualScreen.of(context).ordinal
+            cached[slot]?.let { return it }
+            val file = File(DualScreen.filesDir(context), THEME_FILE)
             val theme = try {
                 if (file.exists()) fromJson(JSONObject(file.readText())) else LockTheme()
             } catch (_: Exception) {
                 LockTheme()
             }
-            cached = theme
+            cached[slot] = theme
             return theme
         }
 
         fun save(context: Context, theme: LockTheme) {
-            cached = theme
-            val file = File(context.filesDir, THEME_FILE)
-            val temp = File(context.filesDir, "$THEME_FILE.tmp")
+            cached[DualScreen.of(context).ordinal] = theme
+            val dir = DualScreen.filesDir(context)
+            val file = File(dir, THEME_FILE)
+            val temp = File(dir, "$THEME_FILE.tmp")
             temp.writeText(theme.toJson().toString(2))
             temp.renameTo(file)
             pruneAssets(context, theme)

@@ -38,6 +38,7 @@ class LockOverlayView @JvmOverloads constructor(
     private val entered = mutableListOf<Int>()
     private var presses = 0
     private var previewFilled: Int? = null
+    private var followedFilled: Int? = null
     private var rejecting = false
     private var unlocked = false
     private var pendingApp: String? = null
@@ -53,8 +54,24 @@ class LockOverlayView @JvmOverloads constructor(
     private val buttonInput = ButtonInput { keyCode, fromAxis -> onButton(keyCode, fromAxis) }
 
     var interactive: Boolean = true
+    var following: Boolean = false
+    var mirror: Mirror? = null
     var onUnlocked: (() -> Unit)? = null
     var onPress: (() -> Unit)? = null
+    var showsPrompt: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            applyAppearance()
+        }
+
+    interface Mirror {
+        fun followFilled(filled: Int)
+        fun followPress()
+        fun followLeaveHome()
+        fun followShake()
+        fun followReset()
+    }
 
     override fun onFinishInflate() {
         super.onFinishInflate()
@@ -118,9 +135,10 @@ class LockOverlayView @JvmOverloads constructor(
         theme = LockTheme.load(context)
         code = if (!interactive || hasGamepad()) Prefs.passcode(context) else emptyList()
         indicator.countOverride = code.size.takeIf { it > 0 }
-        indicator.visibility = if (style.isPrompt || (!theme.indicator.visible && code.isEmpty())) View.GONE else View.VISIBLE
+        indicator.visibility = if (!showsPrompt || style.isPrompt || (!theme.indicator.visible && code.isEmpty())) View.GONE else View.VISIBLE
         prompt.configure(style, code.size)
-        if (interactive && stageAnimator == null && presses == 0 && entered.isEmpty()) homeShowing = theme.home.enabled
+        if (!showsPrompt) prompt.visibility = View.GONE
+        if ((interactive || following) && stageAnimator == null && presses == 0 && entered.isEmpty()) homeShowing = theme.home.enabled
         LockAppearance.apply(this, context)
         updateDots()
         applyStage()
@@ -173,6 +191,7 @@ class LockOverlayView @JvmOverloads constructor(
     }
 
     private fun leaveHome() {
+        mirror?.followLeaveHome()
         homeShowing = false
         stageAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = theme.home.durationMs.toLong()
@@ -192,6 +211,8 @@ class LockOverlayView @JvmOverloads constructor(
     }
 
     fun resetPresses() {
+        mirror?.followReset()
+        followedFilled = followedFilled?.let { 0 }
         pendingApp = null
         presses = 0
         entered.clear()
@@ -342,6 +363,7 @@ class LockOverlayView @JvmOverloads constructor(
     }
 
     private fun shake() {
+        mirror?.followShake()
         if (style.isPrompt) {
             prompt.shake()
             return
@@ -461,6 +483,7 @@ class LockOverlayView @JvmOverloads constructor(
 
     private fun pressFeedback(touch: Pair<Float, Float>?) {
         onPress?.invoke()
+        mirror?.followPress()
         if (Prefs.isVibrationEnabled(context)) {
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         }
@@ -469,7 +492,7 @@ class LockOverlayView @JvmOverloads constructor(
     }
 
     fun rippleFrom(touch: Pair<Float, Float>?) {
-        val filled = (previewFilled ?: if (code.isNotEmpty()) entered.size else presses).coerceAtLeast(1)
+        val filled = (previewFilled ?: followedFilled ?: if (code.isNotEmpty()) entered.size else presses).coerceAtLeast(1)
         val (x, y) = when (theme.ripple.origin) {
             RippleTheme.ORIGIN_BOTTOM -> width / 2f to height * BOTTOM_ORIGIN
             RippleTheme.ORIGIN_CENTER -> width / 2f to height / 2f
@@ -479,8 +502,11 @@ class LockOverlayView @JvmOverloads constructor(
         ripple.ripple(x, y)
     }
 
-    private fun indicatorOrigin(index: Int): Pair<Float, Float> =
-        if (style.isPrompt) width / 2f to height / 2f else indicator.centerOf(index)
+    private fun indicatorOrigin(index: Int): Pair<Float, Float> = when {
+        style.isPrompt -> width / 2f to height / 2f
+        indicator.visibility != View.VISIBLE -> Prefs.dotCenterX(context) * width to Prefs.dotCenterY(context) * height
+        else -> indicator.centerOf(index)
+    }
 
     private fun openApp(app: String) {
         val launch = context.packageManager.getLaunchIntentForPackage(app) ?: return
@@ -502,8 +528,29 @@ class LockOverlayView @JvmOverloads constructor(
         sounds.load(theme.sounds.press)
     }
 
+    fun followFilled(filled: Int) {
+        followedFilled = filled
+        updateDots()
+    }
+
+    fun followLeaveHome() {
+        if (homeShowing) leaveHome()
+    }
+
+    fun followRipple() = rippleFrom(null)
+
+    fun followShake() = shake()
+
+    fun tapFromOtherScreen() {
+        if (!interactive || !isScreenOn()) return
+        Prefs.setLastKey(context, "second screen touch")
+        pendingApp = null
+        onTap(width / 2f, height / 2f)
+    }
+
     private fun updateDots() {
-        val filled = previewFilled ?: if (code.isNotEmpty()) entered.size else presses
+        val filled = previewFilled ?: followedFilled ?: if (code.isNotEmpty()) entered.size else presses
+        mirror?.followFilled(filled)
         prompt.setEntered(filled)
         indicator.setFilled(filled, previewFilled == null)
         elements.setPresses(filled, requiredPresses())

@@ -29,6 +29,7 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/editor_body"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginTop="@dimen/space_xs"
@@ -47,7 +48,20 @@
             android:descendantFocusability="blocksDescendants"
             android:focusable="true"
             android:focusableInTouchMode="false"
-            android:foreground="@drawable/focus_ring_card" />
+            android:foreground="@drawable/focus_ring_card">
+
+            <TextView
+                android:id="@+id/editor_preview_label"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:drawablePadding="@dimen/space_s"
+                android:gravity="center_vertical"
+                android:paddingStart="@dimen/space_m"
+                android:paddingEnd="@dimen/space_m"
+                android:text="@string/te_preview_on_top"
+                android:textAppearance="@style/TextAppearance.Pocket.Row"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <ScrollView
             android:id="@+id/editor_scroll"
@@ -57,7 +71,7 @@
             android:layout_weight="2"
             android:scrollbars="none">
 
-            <LinearLayout
+            <pl.iskri.pocketlock.SectionColumns
                 android:id="@+id/editor_panel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

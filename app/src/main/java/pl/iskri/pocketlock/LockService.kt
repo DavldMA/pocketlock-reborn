@@ -39,7 +39,8 @@ class LockService : Service() {
         SecondaryCovers(
             this,
             { event -> overlayView?.handleKeyEvent(event) ?: LockActivity.forwardKey(event) },
-            { event -> overlayView?.onGenericMotionEvent(event) ?: LockActivity.forwardMotion(event) }
+            { event -> overlayView?.onGenericMotionEvent(event) ?: LockActivity.forwardMotion(event) },
+            { overlayView?.tapFromOtherScreen() ?: LockActivity.forwardTap() }
         )
     }
     private var lockArmed = false
@@ -230,6 +231,7 @@ class LockService : Service() {
         attachOverlay()
         covers.show()
         activeCovers = covers
+        overlayView?.let(covers::attachMain)
         requestAudioFocus(this)
         // Silence media for the whole locked period (the app behind the lock may ignore audio
         // focus, e.g. Dolphin) and restore it on unlock / screen-off cleanup.
@@ -428,6 +430,7 @@ class LockService : Service() {
         // They are restored in the animation callback, when the lock view is already invisible.
         val showSystemBars = Prefs.barsVisible(this) ?: false
         LockActivity.finishIfRunning(showSystemBars = false)
+        covers.playExit()
         view.playExitAnimation {
             if (showSystemBars) view.showSystemBars()
             // The audio focus is abandoned in detachOverlay(), i.e. after the slide: it keeps
@@ -464,6 +467,7 @@ class LockService : Service() {
         PauseActivity.finishIfRunning()
         val view = overlayView ?: return
         overlayView = null
+        covers.detachMain(view)
         lockArmed = false
         isOverlayAttached = false
         if (unmuteMedia) {
@@ -542,8 +546,16 @@ class LockService : Service() {
         @Volatile
         private var activeCovers: SecondaryCovers? = null
 
-        fun releaseCovers() {
-            activeCovers?.hide()
+        fun attachToCovers(view: LockOverlayView) {
+            activeCovers?.attachMain(view)
+        }
+
+        fun detachFromCovers(view: LockOverlayView) {
+            activeCovers?.detachMain(view)
+        }
+
+        fun releaseCovers(animated: Boolean = false) {
+            if (animated) activeCovers?.exitAndHide() else activeCovers?.hide()
             activeCovers = null
         }
 

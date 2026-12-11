@@ -36,8 +36,8 @@ object ThemeFonts {
         val style = if (bold) Typeface.BOLD else Typeface.NORMAL
         if (font.startsWith(ThemeIcon.FILE_PREFIX)) {
             val name = font.removePrefix(ThemeIcon.FILE_PREFIX)
-            val base = files.getOrPut(name) {
-                val file = LockTheme.assetFile(context, name)
+            val file = LockTheme.assetFile(context, name)
+            val base = files.getOrPut(file.path) {
                 try {
                     if (file.exists()) Typeface.createFromFile(file) else null
                 } catch (_: Exception) {

@@ -40,6 +40,7 @@ class SetupActivity : Activity() {
     private val navItems = intArrayOf(R.id.btnThemeEditor, R.id.btnButtons, R.id.btnPasscode, R.id.btnPermissions)
     private var lastNavFocus: View? = null
     private var lastContentFocus: View? = null
+    private lateinit var screens: SetupScreens
     private lateinit var hintBar: HintBarView
 
     // Values of the "Screen off after" spinner, in seconds; 0 means "never".
@@ -291,6 +292,7 @@ class SetupActivity : Activity() {
                 isInside(focused, R.id.nav_scroll) -> lastNavFocus = focused
             }
         }
+        screens = SetupScreens(this)
         SettingsRows.bind(findViewById(android.R.id.content))
         Dpad.install(this, findViewById(R.id.rowEnabled))
 
@@ -348,6 +350,16 @@ class SetupActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         updateStatus()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        screens.start()
+    }
+
+    override fun onStop() {
+        screens.stop()
+        super.onStop()
     }
 
     override fun onResume() {
