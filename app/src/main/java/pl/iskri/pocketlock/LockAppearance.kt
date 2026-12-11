@@ -23,26 +23,27 @@ object LockAppearance {
     private const val GIF_FILE = "lock_bg.gif"
     private const val VIDEO_FILE = "lock_bg.video"
 
-    private var cachedBitmap: Bitmap? = null
+    val MEDIA_FILES = listOf(BACKGROUND_FILE, LEGACY_BACKGROUND_FILE, GIF_FILE, VIDEO_FILE)
+    private val cachedBitmaps = arrayOfNulls<Bitmap>(ThemeScreen.entries.size)
     private var mediaVersion = 0
 
-    fun backgroundFile(context: Context): File = File(context.filesDir, BACKGROUND_FILE)
+    fun backgroundFile(context: Context): File = File(DualScreen.filesDir(context), BACKGROUND_FILE)
 
     private fun existingBackgroundFile(context: Context): File? {
         val file = backgroundFile(context)
         if (file.exists()) return file
-        val legacy = File(context.filesDir, LEGACY_BACKGROUND_FILE)
+        val legacy = File(DualScreen.filesDir(context), LEGACY_BACKGROUND_FILE)
         if (legacy.exists()) return legacy
         return null
     }
 
-    fun gifFile(context: Context): File = File(context.filesDir, GIF_FILE)
+    fun gifFile(context: Context): File = File(DualScreen.filesDir(context), GIF_FILE)
 
-    fun videoFile(context: Context): File = File(context.filesDir, VIDEO_FILE)
+    fun videoFile(context: Context): File = File(DualScreen.filesDir(context), VIDEO_FILE)
 
     fun deleteBackground(context: Context) {
         deleteAnimatedMedia(context)
-        for (file in listOf(backgroundFile(context), File(context.filesDir, LEGACY_BACKGROUND_FILE))) {
+        for (file in listOf(backgroundFile(context), File(DualScreen.filesDir(context), LEGACY_BACKGROUND_FILE))) {
             try {
                 file.delete()
             } catch (_: Exception) {
@@ -60,7 +61,7 @@ object LockAppearance {
     }
 
     fun invalidateCache() {
-        cachedBitmap = null
+        cachedBitmaps.fill(null)
         mediaVersion++
     }
 
@@ -201,10 +202,11 @@ object LockAppearance {
     }
 
     fun loadBackground(context: Context): Bitmap? {
-        cachedBitmap?.let { if (!it.isRecycled) return it }
+        val slot = DualScreen.of(context).ordinal
+        cachedBitmaps[slot]?.let { if (!it.isRecycled) return it }
         val file = if (Prefs.isBackgroundEnabled(context)) existingBackgroundFile(context) else null
         val bitmap = if (file != null) decodeFile(context, file) else null
-        cachedBitmap = bitmap
+        cachedBitmaps[slot] = bitmap
         return bitmap
     }
 

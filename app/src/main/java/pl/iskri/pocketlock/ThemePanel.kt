@@ -94,6 +94,7 @@ class ThemePanel(private val context: Context, private val root: LinearLayout) {
             return
         }
         root.addView(TextView(context).apply {
+            setTag(R.id.te_group_start, true)
             this.text = text
             setTextAppearance(R.style.TextAppearance_Pocket_Section)
             setPadding(dp(16), dp(16), dp(16), dp(4))
@@ -131,6 +132,7 @@ class ThemePanel(private val context: Context, private val root: LinearLayout) {
     private fun topRow(title: String, summary: String?, icon: Int): View {
         card = null
         val row = inflater.inflate(R.layout.te_section, root, false)
+        row.setTag(R.id.te_group_start, true)
         row.findViewById<TextView>(R.id.section_title).text = title
         row.findViewById<TextView>(R.id.section_summary).apply {
             text = summary

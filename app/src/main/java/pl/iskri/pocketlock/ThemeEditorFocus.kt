@@ -8,7 +8,8 @@ class ThemeEditorFocus(
     private val preview: View,
     private val panel: ThemePanel,
     private val panelRoot: View,
-    private val resizes: () -> Boolean
+    private val resizes: () -> Boolean,
+    private val editable: () -> Boolean
 ) {
     private val bar = HintBarView.attach(activity, panelChips(null))
     private var panelPath: List<Int>? = null
@@ -62,8 +63,8 @@ class ThemeEditorFocus(
             primary,
             listOf(HintPart.Badge(ControllerButton.L1), HintPart.Badge(ControllerButton.R1), text(R.string.te_hint_tabs)),
             if (resizes()) sizeChip() else null,
-            HintBarView.hint(ControllerButton.Y, activity.getString(R.string.te_hint_next_item)),
-            HintBarView.hint(ControllerButton.X, activity.getString(R.string.te_hint_test)),
+            if (editable()) HintBarView.hint(ControllerButton.Y, activity.getString(R.string.te_hint_next_item)) else null,
+            if (editable()) HintBarView.hint(ControllerButton.X, activity.getString(R.string.te_hint_test)) else null,
             HintBarView.hint(ControllerButton.B, activity.getString(R.string.hint_back))
         )
     }

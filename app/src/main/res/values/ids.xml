@@ -3,4 +3,5 @@
     <item name="dpad_ring" type="id" />
     <item name="te_hint" type="id" />
     <item name="te_slider" type="id" />
+    <item name="te_group_start" type="id" />
 </resources>

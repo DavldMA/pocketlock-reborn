@@ -2,6 +2,7 @@ package pl.iskri.pocketlock
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Rect
@@ -43,6 +44,10 @@ class ThemeEditorActivity : Activity() {
     private lateinit var scroll: ScrollView
     private lateinit var panelRoot: LinearLayout
     private lateinit var editorPrefs: SharedPreferences
+    private lateinit var stage: EditorStage
+    private lateinit var body: LinearLayout
+    private lateinit var previewLabel: View
+    private var editScreen = ThemeScreen.MAIN
     private var theme = LockTheme()
     private var tab = Tab.UNLOCK
     private var target: Target = Target.Indicator
@@ -67,6 +72,10 @@ class ThemeEditorActivity : Activity() {
     private val snapEnabled get() = editorPrefs.getBoolean(KEY_SNAP, true)
     private val gridDivisions get() = editorPrefs.getInt(KEY_GRID, 0)
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(ScreenContext(newBase) { editScreen })
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_theme_editor)
@@ -75,6 +84,8 @@ class ThemeEditorActivity : Activity() {
         screenW = resources.displayMetrics.widthPixels
         screenH = resources.displayMetrics.heightPixels
         container = findViewById(R.id.editor_preview)
+        body = findViewById(R.id.editor_body)
+        previewLabel = findViewById(R.id.editor_preview_label)
         tabBar = findViewById(R.id.editor_tabs)
         scroll = findViewById(R.id.editor_scroll)
         scroll.isFocusable = false
@@ -89,21 +100,16 @@ class ThemeEditorActivity : Activity() {
         }
         panel.usedImages = { (theme.indicator.idle + theme.indicator.pressed + theme.indicator.done).mapNotNull { it.imageFile } }
 
-        preview = LayoutInflater.from(this).inflate(R.layout.activity_lock, container, false) as LockOverlayView
-        preview.interactive = false
-        preview.isFocusable = false
-        preview.isFocusableInTouchMode = false
-        preview.pivotX = 0f
-        preview.pivotY = 0f
-        preview.clipBounds = Rect(0, 0, screenW, screenH)
-        container.addView(preview, FrameLayout.LayoutParams(screenW, screenH))
         frame = ThemeGuideOverlay(this, guideState)
+        frame.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         container.clipToOutline = true
-        container.addView(frame, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        container.setOnTouchListener { _, event -> onPreviewTouch(event) }
+        val touch = View.OnTouchListener { _, event -> onPreviewTouch(event) }
+        container.setOnTouchListener(touch)
+        stage = EditorStage(this, container, touch, ::onStageChanged)
+        createPreview()
         container.setOnKeyListener { _, keyCode, event -> event.action == KeyEvent.ACTION_DOWN && onPreviewKey(keyCode) }
 
-        focus = ThemeEditorFocus(this, container, panel, panelRoot) { tab == Tab.SCREEN || placesTarget }
+        focus = ThemeEditorFocus(this, container, panel, panelRoot, { (tab == Tab.SCREEN || placesTarget) && !secondLocked }, { !secondLocked })
         buildTabs()
         buildPanel()
         updatePreviewFocus()
@@ -111,12 +117,106 @@ class ThemeEditorActivity : Activity() {
         container.post { layoutPreview() }
     }
 
+    override fun onStart() {
+        super.onStart()
+        stage.start()
+    }
+
+    override fun onStop() {
+        stage.stop()
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
-        container.post { layoutPreview() }
+        stage.host.post { layoutPreview() }
+    }
+
+    private fun createPreview() {
+        val display = stage.secondDisplay()
+        val size = if (editScreen == ThemeScreen.SECOND && display != null) {
+            android.util.DisplayMetrics().also { display.getRealMetrics(it) }.let { it.widthPixels to it.heightPixels }
+        } else {
+            resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+        }
+        screenW = size.first
+        screenH = size.second
+        val shown = previewScreen()
+        val base: Context = if (editScreen == ThemeScreen.SECOND && display != null) createDisplayContext(display) else this
+        val themed = when {
+            shown == null -> base
+            base === this && shown == editScreen -> base
+            else -> ScreenContext(base, shown)
+        }
+        val next = LayoutInflater.from(themed).inflate(R.layout.activity_lock, stage.host, false) as LockOverlayView
+        next.interactive = false
+        next.isFocusable = false
+        next.isFocusableInTouchMode = false
+        next.pivotX = 0f
+        next.pivotY = 0f
+        next.clipBounds = Rect(0, 0, screenW, screenH)
+        next.layoutParams = FrameLayout.LayoutParams(screenW, screenH)
+        next.visibility = if (shown == null) View.INVISIBLE else View.VISIBLE
+        if (::preview.isInitialized) (preview.parent as? android.view.ViewGroup)?.removeView(preview)
+        preview = next
+        stage.setContent(listOf(preview, frame))
+    }
+
+    private val secondLocked get() = editScreen == ThemeScreen.SECOND && DualScreen.secondMode(this) != SecondScreenMode.OWN
+
+    private fun previewScreen(): ThemeScreen? = when {
+        editScreen == ThemeScreen.MAIN -> ThemeScreen.MAIN
+        DualScreen.secondMode(this) == SecondScreenMode.OWN -> ThemeScreen.SECOND
+        DualScreen.secondMode(this) == SecondScreenMode.SAME -> ThemeScreen.MAIN
+        else -> null
+    }
+
+    private val showsScreenSwitch get() =
+        editScreen == ThemeScreen.SECOND || stage.secondDisplay() != null || DualScreen.secondMode(this) == SecondScreenMode.OWN
+
+    private fun setEditScreen(screen: ThemeScreen) {
+        if (screen == editScreen) return
+        editScreen = screen
+        reloadForScreen()
+    }
+
+    private fun reloadForScreen() {
+        theme = LockTheme.load(this)
+        target = Target.Indicator
+        previewPresses = 1
+        editingHome = false
+        onStageChanged()
+    }
+
+    private fun onStageChanged() {
+        val wasMoving = container.hasFocus()
+        val presented = stage.presented
+        if (presented != (body.orientation == LinearLayout.VERTICAL)) {
+            body.orientation = if (presented) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            val bar = (BAR_DP * resources.displayMetrics.density).toInt()
+            container.layoutParams = if (presented) LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, bar)
+            else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3f)
+            (container.layoutParams as LinearLayout.LayoutParams).apply {
+                topMargin = resources.getDimensionPixelSize(R.dimen.space_s)
+                bottomMargin = resources.getDimensionPixelSize(R.dimen.space_m)
+            }
+            scroll.layoutParams = if (presented) LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 2f).apply {
+                marginStart = resources.getDimensionPixelSize(R.dimen.space_m)
+            }
+            previewLabel.visibility = if (presented) View.VISIBLE else View.GONE
+            (panelRoot as SectionColumns).twoColumns = presented
+        }
+        createPreview()
+        showPreview(force = true)
+        updatePreviewFocus()
+        buildPanel()
+        stage.host.post { layoutPreview() }
+        container.post { if (!wasMoving && container.hasFocus()) focus.returnToPanel() }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (secondLocked && keyCode in LOCKED_KEYS) return true
         when (keyCode) {
             KeyEvent.KEYCODE_BUTTON_L1 -> switchTab(Tab.values()[(tab.ordinal - 1).mod(Tab.values().size)])
             KeyEvent.KEYCODE_BUTTON_R1 -> switchTab(Tab.values()[(tab.ordinal + 1).mod(Tab.values().size)])
@@ -150,17 +250,17 @@ class ThemeEditorActivity : Activity() {
     }
 
     private fun updatePreviewFocus() {
-        val usable = tab == Tab.SCREEN || placesTarget
+        val usable = (tab == Tab.SCREEN || placesTarget) && !secondLocked
         if (!usable && container.hasFocus()) focus.returnToPanel()
         container.isFocusable = usable
         focus.refresh()
     }
 
-    private fun showPreview() {
-        val visible = tab != Tab.THEME
-        if ((container.visibility == View.VISIBLE) == visible) return
+    private fun showPreview(force: Boolean = false) {
+        val visible = if (stage.presented) (tab == Tab.SCREEN || placesTarget) && !secondLocked else tab != Tab.THEME
+        if (!force && (container.visibility == View.VISIBLE) == visible) return
         container.visibility = if (visible) View.VISIBLE else View.GONE
-        if (visible) container.post { layoutPreview() }
+        if (visible) stage.host.post { layoutPreview() }
     }
 
     private fun nextElement() {
@@ -206,8 +306,8 @@ class ThemeEditorActivity : Activity() {
     }
 
     private fun layoutPreview() {
-        val availableW = container.width
-        val availableH = container.height
+        val availableW = stage.host.width
+        val availableH = stage.host.height
         if (availableW <= 0 || availableH <= 0) return
         previewScale = minOf(availableW / screenW.toFloat(), availableH / screenH.toFloat())
         preview.scaleX = previewScale
@@ -477,7 +577,8 @@ class ThemeEditorActivity : Activity() {
         val hadFocus = scroll.hasFocus()
         val path = if (resetScroll) null else panel.focusPath()
         panel.clear()
-        when (tab) {
+        if (showsScreenSwitch) screenSwitch()
+        if (secondLocked) secondScreenOffer() else when (tab) {
             Tab.TEMPLATES -> templatesTab()
             Tab.UNLOCK -> ThemeEditorSections.indicator(this, panel, theme.indicator, sequenceMode, ::positionTools, ::onIndicatorAction)
             Tab.EFFECTS -> ThemeEditorSections.effects(this, panel, theme, ::onEffectsAction)
@@ -489,6 +590,22 @@ class ThemeEditorActivity : Activity() {
         if (hadFocus && !panelRoot.hasFocus()) panel.firstFocusable()?.requestFocus()
         if (resetScroll) scroll.scrollTo(0, 0)
         frame.invalidate()
+    }
+
+    private fun screenSwitch() {
+        val screens = ThemeScreen.entries
+        panel.choiceRow(getString(R.string.te_editing), listOf(getString(R.string.screens_prompt_main), getString(R.string.screens_prompt_second)), editScreen.ordinal) {
+            setEditScreen(screens[it])
+        }
+    }
+
+    private fun secondScreenOffer() {
+        val same = DualScreen.secondMode(this) == SecondScreenMode.SAME
+        panel.note(getString(if (same) R.string.te_second_same_note else R.string.te_second_off_note))
+        panel.actionRow(getString(R.string.te_use_own_theme), getString(R.string.hint_select)) {
+            DualScreen.setSecondMode(this, SecondScreenMode.OWN)
+            reloadForScreen()
+        }
     }
 
     private fun positionTools() {
@@ -657,7 +774,7 @@ class ThemeEditorActivity : Activity() {
     }
 
     private fun themeTab() {
-        panel.header(getString(R.string.te_theme_file))
+        panel.header(getString(R.string.te_theme_file_for, getString(if (editScreen == ThemeScreen.MAIN) R.string.screens_prompt_main else R.string.screens_prompt_second)))
         panel.note(getString(R.string.te_theme_note))
         panel.buttons(
             getString(R.string.te_export) to { createDocument() },
@@ -937,10 +1054,10 @@ class ThemeEditorActivity : Activity() {
                     if (tab == Tab.SCREEN) buildPanel()
                 }
             }
-            EXPORT_THEME -> ThemeAssets.inBackground(this, { ThemeArchive.export(this, uri) }) { ok ->
+            EXPORT_THEME -> ThemeAssets.inBackground(this, { ThemeArchive.export(screenContext(), uri) }) { ok ->
                 toast(if (ok) R.string.te_exported else R.string.te_export_failed)
             }
-            PICK_THEME -> ThemeAssets.inBackground(this, { ThemeArchive.import(this, uri) }) { ok ->
+            PICK_THEME -> ThemeAssets.inBackground(this, { ThemeArchive.import(screenContext(), uri) }) { ok ->
                 if (ok) {
                     theme = LockTheme.load(this)
                     target = Target.Indicator
@@ -1013,6 +1130,8 @@ class ThemeEditorActivity : Activity() {
         }
     }
 
+    private fun screenContext(): Context = ScreenContext(applicationContext, editScreen)
+
     private fun toast(res: Int) = Toast.makeText(this, res, Toast.LENGTH_SHORT).show()
 
     private val guideState = object : ThemeGuideOverlay.State {
@@ -1021,11 +1140,12 @@ class ThemeEditorActivity : Activity() {
         override val previewScale get() = this@ThemeEditorActivity.previewScale
         override val screenW get() = this@ThemeEditorActivity.screenW
         override val screenH get() = this@ThemeEditorActivity.screenH
-        override val grid get() = if (placesTarget) gridDivisions else 0
+        override val grid get() = if (placesTarget && !secondLocked) gridDivisions else 0
         override val guideX get() = this@ThemeEditorActivity.guideX
         override val guideY get() = this@ThemeEditorActivity.guideY
 
         override fun selection(): Rect? {
+            if (secondLocked) return null
             val shown = (tab == Tab.UNLOCK && target == Target.Indicator) ||
                 (tab == Tab.ITEMS && (target as? Target.Element)?.let { t -> screenElements().any { it.id == t.id } } == true)
             return if (shown) targetRect(target) else null
@@ -1059,6 +1179,10 @@ class ThemeEditorActivity : Activity() {
         private const val SECTION_PREFIX = "section."
         private const val THUMB_W = 224
         private const val THUMB_H = 126
+        private const val BAR_DP = 64
+        private val LOCKED_KEYS = setOf(
+            KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_X
+        )
     }
 }
 

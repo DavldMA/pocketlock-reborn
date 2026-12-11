@@ -1,6 +1,7 @@
 package pl.iskri.pocketlock
 
 import android.content.Context
+import android.content.SharedPreferences
 
 object Prefs {
 
@@ -74,8 +75,14 @@ object Prefs {
     const val BG_GIF = "gif"
     const val BG_VIDEO = "video"
 
-    private fun sp(context: Context) =
+    fun sp(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    private fun look(context: Context): SharedPreferences = DualScreen.themePrefs(context) ?: sp(context)
+
+    fun isScreenKey(key: String): Boolean = SCREEN_KEY_PREFIXES.any { key.startsWith(it) }
+
+    private val SCREEN_KEY_PREFIXES = listOf("bg_", "dot_", "topbar_")
 
     fun isEnabled(context: Context): Boolean = sp(context).getBoolean(KEY_ENABLED, false)
 
@@ -298,10 +305,10 @@ object Prefs {
     }
 
     fun isBackgroundEnabled(context: Context): Boolean =
-        sp(context).getBoolean(KEY_BG_ENABLED, false)
+        look(context).getBoolean(KEY_BG_ENABLED, false)
 
     fun setBackgroundEnabled(context: Context, enabled: Boolean) {
-        sp(context).edit().putBoolean(KEY_BG_ENABLED, enabled).apply()
+        look(context).edit().putBoolean(KEY_BG_ENABLED, enabled).apply()
     }
 
     fun lockStyle(context: Context): LockStyle =
@@ -324,75 +331,75 @@ object Prefs {
     fun hasPasscode(context: Context): Boolean = passcode(context).isNotEmpty()
 
     fun backgroundType(context: Context): String =
-        sp(context).getString(KEY_BG_TYPE, BG_IMAGE) ?: BG_IMAGE
+        look(context).getString(KEY_BG_TYPE, BG_IMAGE) ?: BG_IMAGE
 
     fun setBackgroundType(context: Context, type: String) {
-        sp(context).edit().putString(KEY_BG_TYPE, type).apply()
+        look(context).edit().putString(KEY_BG_TYPE, type).apply()
     }
 
-    fun backgroundMediaWidth(context: Context): Int = sp(context).getInt(KEY_BG_MEDIA_W, 0)
+    fun backgroundMediaWidth(context: Context): Int = look(context).getInt(KEY_BG_MEDIA_W, 0)
 
-    fun backgroundMediaHeight(context: Context): Int = sp(context).getInt(KEY_BG_MEDIA_H, 0)
+    fun backgroundMediaHeight(context: Context): Int = look(context).getInt(KEY_BG_MEDIA_H, 0)
 
     fun setBackgroundMediaSize(context: Context, width: Int, height: Int) {
-        sp(context).edit().putInt(KEY_BG_MEDIA_W, width).putInt(KEY_BG_MEDIA_H, height).apply()
+        look(context).edit().putInt(KEY_BG_MEDIA_W, width).putInt(KEY_BG_MEDIA_H, height).apply()
     }
 
-    fun backgroundScale(context: Context): Float = sp(context).getFloat(KEY_BG_SCALE, 1f)
+    fun backgroundScale(context: Context): Float = look(context).getFloat(KEY_BG_SCALE, 1f)
 
     fun setBackgroundScale(context: Context, value: Float) {
-        sp(context).edit().putFloat(KEY_BG_SCALE, value).apply()
+        look(context).edit().putFloat(KEY_BG_SCALE, value).apply()
     }
 
-    fun backgroundOffsetX(context: Context): Float = sp(context).getFloat(KEY_BG_OFFSET_X, 0f)
+    fun backgroundOffsetX(context: Context): Float = look(context).getFloat(KEY_BG_OFFSET_X, 0f)
 
-    fun backgroundOffsetY(context: Context): Float = sp(context).getFloat(KEY_BG_OFFSET_Y, 0f)
+    fun backgroundOffsetY(context: Context): Float = look(context).getFloat(KEY_BG_OFFSET_Y, 0f)
 
     fun setBackgroundOffset(context: Context, x: Float, y: Float) {
-        sp(context).edit().putFloat(KEY_BG_OFFSET_X, x).putFloat(KEY_BG_OFFSET_Y, y).apply()
+        look(context).edit().putFloat(KEY_BG_OFFSET_X, x).putFloat(KEY_BG_OFFSET_Y, y).apply()
     }
 
-    fun dotScale(context: Context): Float = sp(context).getFloat(KEY_DOT_SCALE, 1.2f)
+    fun dotScale(context: Context): Float = look(context).getFloat(KEY_DOT_SCALE, 1.2f)
 
     fun setDotScale(context: Context, value: Float) {
-        sp(context).edit().putFloat(KEY_DOT_SCALE, value).apply()
+        look(context).edit().putFloat(KEY_DOT_SCALE, value).apply()
     }
 
-    fun dotSpacing(context: Context): Float = sp(context).getFloat(KEY_DOT_SPACING, 1f)
+    fun dotSpacing(context: Context): Float = look(context).getFloat(KEY_DOT_SPACING, 1f)
 
     fun setDotSpacing(context: Context, value: Float) {
-        sp(context).edit().putFloat(KEY_DOT_SPACING, value).apply()
+        look(context).edit().putFloat(KEY_DOT_SPACING, value).apply()
     }
 
-    fun dotCenterX(context: Context): Float = sp(context).getFloat(KEY_DOT_CENTER_X, 0.5f)
+    fun dotCenterX(context: Context): Float = look(context).getFloat(KEY_DOT_CENTER_X, 0.5f)
 
-    fun dotCenterY(context: Context): Float = sp(context).getFloat(KEY_DOT_CENTER_Y, 0.5f)
+    fun dotCenterY(context: Context): Float = look(context).getFloat(KEY_DOT_CENTER_Y, 0.5f)
 
     fun setDotCenter(context: Context, x: Float, y: Float) {
-        sp(context).edit().putFloat(KEY_DOT_CENTER_X, x).putFloat(KEY_DOT_CENTER_Y, y).apply()
+        look(context).edit().putFloat(KEY_DOT_CENTER_X, x).putFloat(KEY_DOT_CENTER_Y, y).apply()
     }
 
     fun dotActiveColor(context: Context): Int =
-        sp(context).getInt(KEY_DOT_ACTIVE_COLOR, 0xFFFFFFFF.toInt())
+        look(context).getInt(KEY_DOT_ACTIVE_COLOR, 0xFFFFFFFF.toInt())
 
     fun setDotActiveColor(context: Context, color: Int) {
-        sp(context).edit().putInt(KEY_DOT_ACTIVE_COLOR, color).apply()
+        look(context).edit().putInt(KEY_DOT_ACTIVE_COLOR, color).apply()
     }
 
     fun dotInactiveColor(context: Context): Int =
-        sp(context).getInt(KEY_DOT_INACTIVE_COLOR, 0x26FFFFFF)
+        look(context).getInt(KEY_DOT_INACTIVE_COLOR, 0x26FFFFFF)
 
     fun setDotInactiveColor(context: Context, color: Int) {
-        sp(context).edit().putInt(KEY_DOT_INACTIVE_COLOR, color).apply()
+        look(context).edit().putInt(KEY_DOT_INACTIVE_COLOR, color).apply()
     }
 
     /** Whether the custom top bar (time + battery) is shown on the lock screen. */
     fun isTopBarEnabled(context: Context): Boolean =
-        sp(context).getBoolean(KEY_TOPBAR_ENABLED, false)
+        look(context).getBoolean(KEY_TOPBAR_ENABLED, false)
 
     /** Apply the requested top-bar defaults once when upgrading an existing installation. */
     fun applyTopBarDefaultsAfterUpdate(context: Context) {
-        val prefs = sp(context)
+        val prefs = look(context)
         if (prefs.getInt(KEY_TOPBAR_DEFAULTS_VERSION, 0) >= 1) return
         prefs.edit()
             .putInt(KEY_TOPBAR_DEFAULTS_VERSION, 1)
@@ -407,68 +414,68 @@ object Prefs {
     }
 
     fun setTopBarEnabled(context: Context, enabled: Boolean) {
-        sp(context).edit().putBoolean(KEY_TOPBAR_ENABLED, enabled).apply()
+        look(context).edit().putBoolean(KEY_TOPBAR_ENABLED, enabled).apply()
     }
 
     /** Background colour of the top bar; fully transparent by default (alpha 0). */
     fun topBarBackgroundColor(context: Context): Int =
-        sp(context).getInt(KEY_TOPBAR_BG_COLOR, 0x00000000)
+        look(context).getInt(KEY_TOPBAR_BG_COLOR, 0x00000000)
 
     fun setTopBarBackgroundColor(context: Context, color: Int) {
-        sp(context).edit().putInt(KEY_TOPBAR_BG_COLOR, color).apply()
+        look(context).edit().putInt(KEY_TOPBAR_BG_COLOR, color).apply()
     }
 
     fun topBarTextColor(context: Context): Int =
-        sp(context).getInt(KEY_TOPBAR_TEXT_COLOR, 0xFFFFFFFF.toInt())
+        look(context).getInt(KEY_TOPBAR_TEXT_COLOR, 0xFFFFFFFF.toInt())
 
     fun setTopBarTextColor(context: Context, color: Int) {
-        sp(context).edit().putInt(KEY_TOPBAR_TEXT_COLOR, color).apply()
+        look(context).edit().putInt(KEY_TOPBAR_TEXT_COLOR, color).apply()
     }
 
-    fun topBarScale(context: Context): Float = sp(context).getFloat(KEY_TOPBAR_SCALE, 0.9f)
+    fun topBarScale(context: Context): Float = look(context).getFloat(KEY_TOPBAR_SCALE, 0.9f)
 
     fun setTopBarScale(context: Context, value: Float) {
-        sp(context).edit().putFloat(KEY_TOPBAR_SCALE, value).apply()
+        look(context).edit().putFloat(KEY_TOPBAR_SCALE, value).apply()
     }
 
     fun isTopBarClockEnabled(context: Context): Boolean =
-        sp(context).getBoolean(KEY_TOPBAR_CLOCK_ENABLED, true)
+        look(context).getBoolean(KEY_TOPBAR_CLOCK_ENABLED, true)
 
     fun setTopBarClockEnabled(context: Context, enabled: Boolean) {
-        sp(context).edit().putBoolean(KEY_TOPBAR_CLOCK_ENABLED, enabled).apply()
+        look(context).edit().putBoolean(KEY_TOPBAR_CLOCK_ENABLED, enabled).apply()
     }
 
     fun topBarClockFormat(context: Context): String =
-        sp(context).getString(KEY_TOPBAR_CLOCK_FORMAT, CLOCK_FORMAT_SYSTEM)
+        look(context).getString(KEY_TOPBAR_CLOCK_FORMAT, CLOCK_FORMAT_SYSTEM)
             ?: CLOCK_FORMAT_SYSTEM
 
     fun setTopBarClockFormat(context: Context, format: String) {
-        sp(context).edit().putString(KEY_TOPBAR_CLOCK_FORMAT, format).apply()
+        look(context).edit().putString(KEY_TOPBAR_CLOCK_FORMAT, format).apply()
     }
 
     fun topBarMarginTop(context: Context): Float =
-        sp(context).getFloat(KEY_TOPBAR_MARGIN_TOP, 10f)
+        look(context).getFloat(KEY_TOPBAR_MARGIN_TOP, 10f)
 
     fun setTopBarMarginTop(context: Context, value: Float) {
-        sp(context).edit().putFloat(KEY_TOPBAR_MARGIN_TOP, value).apply()
+        look(context).edit().putFloat(KEY_TOPBAR_MARGIN_TOP, value).apply()
     }
 
     fun topBarMarginRight(context: Context): Float =
-        sp(context).getFloat(KEY_TOPBAR_MARGIN_RIGHT, 10f)
+        look(context).getFloat(KEY_TOPBAR_MARGIN_RIGHT, 10f)
 
     fun setTopBarMarginRight(context: Context, value: Float) {
-        sp(context).edit().putFloat(KEY_TOPBAR_MARGIN_RIGHT, value).apply()
+        look(context).edit().putFloat(KEY_TOPBAR_MARGIN_RIGHT, value).apply()
     }
 
     fun topBarMarginLeft(context: Context): Float =
-        sp(context).getFloat(KEY_TOPBAR_MARGIN_LEFT, 10f)
+        look(context).getFloat(KEY_TOPBAR_MARGIN_LEFT, 10f)
 
     fun setTopBarMarginLeft(context: Context, value: Float) {
-        sp(context).edit().putFloat(KEY_TOPBAR_MARGIN_LEFT, value).apply()
+        look(context).edit().putFloat(KEY_TOPBAR_MARGIN_LEFT, value).apply()
     }
 
     fun resetTopBar(context: Context) {
-        sp(context).edit()
+        look(context).edit()
             .remove(KEY_TOPBAR_ENABLED)
             .remove(KEY_TOPBAR_BG_COLOR)
             .remove(KEY_TOPBAR_TEXT_COLOR)
@@ -482,7 +489,7 @@ object Prefs {
     }
 
     fun resetAppearance(context: Context) {
-        sp(context).edit()
+        look(context).edit()
             .remove(KEY_BG_SCALE)
             .remove(KEY_BG_OFFSET_X)
             .remove(KEY_BG_OFFSET_Y)
@@ -505,7 +512,7 @@ object Prefs {
     }
 
     fun resetBackgroundTransform(context: Context) {
-        sp(context).edit()
+        look(context).edit()
             .remove(KEY_BG_SCALE)
             .remove(KEY_BG_OFFSET_X)
             .remove(KEY_BG_OFFSET_Y)
@@ -513,7 +520,7 @@ object Prefs {
     }
 
     fun resetDotTransform(context: Context) {
-        sp(context).edit()
+        look(context).edit()
             .remove(KEY_DOT_SCALE)
             .remove(KEY_DOT_SPACING)
             .remove(KEY_DOT_CENTER_X)

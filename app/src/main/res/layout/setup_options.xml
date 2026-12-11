@@ -273,6 +273,62 @@
         </LinearLayout>
     </LinearLayout>
 
+    <LinearLayout
+        android:id="@+id/screens_section"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            style="@style/Widget.Pocket.SectionHeader"
+            android:text="@string/section_screens" />
+
+        <LinearLayout style="@style/Widget.Pocket.Card">
+
+            <LinearLayout
+                android:id="@+id/rowSecondScreen"
+                style="@style/Widget.Pocket.Row">
+
+                <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                    <TextView
+                        style="@style/Widget.Pocket.RowTitle"
+                        android:text="@string/screens_mode_label" />
+
+                    <TextView
+                        style="@style/Widget.Pocket.RowSummary"
+                        android:text="@string/screens_mode_summary" />
+                </LinearLayout>
+
+                <Spinner
+                    android:id="@+id/spSecondScreen"
+                    style="@style/Widget.Pocket.RowSpinner" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/rowPromptScreen"
+                android:nextFocusDown="@id/rowPromptScreen"
+                style="@style/Widget.Pocket.Row">
+
+                <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                    <TextView
+                        style="@style/Widget.Pocket.RowTitle"
+                        android:text="@string/screens_prompt_label" />
+
+                    <TextView
+                        style="@style/Widget.Pocket.RowSummary"
+                        android:text="@string/screens_prompt_summary" />
+                </LinearLayout>
+
+                <Spinner
+                    android:id="@+id/spPromptScreen"
+                    style="@style/Widget.Pocket.RowSpinner" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
     <CheckBox
         android:id="@+id/cbNotification"
         android:layout_width="wrap_content"

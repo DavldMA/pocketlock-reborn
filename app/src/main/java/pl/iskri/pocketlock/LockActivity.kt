@@ -45,6 +45,7 @@ class LockActivity : Activity() {
         val callback = destroyCallback
         destroyCallback = null
         callback?.invoke()
+        LockService.detachFromCovers(lockView)
         if (instance?.get() === this) {
             instance = null
         }
@@ -68,6 +69,7 @@ class LockActivity : Activity() {
         // below stopped (an opaque window) while making sure system snapshots / closing
         // windows never contain a copy of the lock screen.
         lockView.visibility = if (LockService.isOverlayAttached) View.INVISIBLE else View.VISIBLE
+        if (!LockService.isOverlayAttached) LockService.attachToCovers(lockView)
         goImmersive()
         lockView.requestFocus()
     }
@@ -128,7 +130,7 @@ class LockActivity : Activity() {
         if (km.isKeyguardLocked) {
             km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
                 override fun onDismissSucceeded() {
-                    LockService.releaseCovers()
+                    LockService.releaseCovers(animated = true)
                     exit()
                 }
 
@@ -139,7 +141,7 @@ class LockActivity : Activity() {
                 if (!isFinishing && !isDestroyed) exit()
             }, 1500)
         } else {
-            LockService.releaseCovers()
+            LockService.releaseCovers(animated = true)
             exit()
         }
     }
@@ -208,6 +210,10 @@ class LockActivity : Activity() {
 
         fun forwardMotion(event: MotionEvent) {
             instance?.get()?.dispatchGenericMotionEvent(event)
+        }
+
+        fun forwardTap() {
+            instance?.get()?.lockView?.tapFromOtherScreen()
         }
 
         /** Clears the press counter, e.g. when the screen is locked again. */
