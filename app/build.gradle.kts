@@ -20,8 +20,8 @@ android {
         applicationId = "pl.iskri.pocketlock"
         minSdk = 27
         targetSdk = 34
-        versionCode = 82
-        versionName = "2.0"
+        versionCode = 83
+        versionName = "2.0.1"
     }
 
     signingConfigs {
