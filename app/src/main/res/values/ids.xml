@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="dpad_ring" type="id" />
+    <item name="te_hint" type="id" />
+    <item name="te_slider" type="id" />
 </resources>

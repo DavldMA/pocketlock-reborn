@@ -1,4 +1,4 @@
-# Pocket Lock
+# Pocket Locker Reborn
 
 A custom lock screen for Android handhelds, inspired by the Nintendo Switch lock screen.
 When the display wakes up, the lock screen shows three dots — unlock it by pressing any
@@ -7,7 +7,7 @@ button (or tapping the screen) three times.
 Originally built for the **Retroid Pocket Nova** (Android 13, 4:3 screen), but it should
 work on any Android 8.1+ device.
 
-> **AI-assisted project.** Pocket Lock is built with the help of AI coding assistants.
+> **AI-assisted project.** Pocket Locker Reborn is built with the help of AI coding assistants.
 
 ## Features
 
@@ -47,7 +47,7 @@ adb install -r PocketLock-1.0.apk
 
 ## Setup
 
-1. Open **Pocket Lock**.
+1. Open **Pocket Locker Reborn**.
 2. **Permissions** tab: grant *Display over other apps* and disable battery optimization.
 3. Android Settings → Security → Screen lock → set **None** (recommended) or *Swipe*.
 4. **Options** tab: turn on **Lock enabled**.

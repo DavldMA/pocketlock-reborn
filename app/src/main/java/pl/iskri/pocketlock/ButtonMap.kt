@@ -69,10 +69,9 @@ object ButtonMap {
 
     fun badge(keyCode: Int): HintPart? = badges[keyCode]
 
-    fun label(keyCode: Int): String {
-        val name = names[keyCode] ?: platformName(keyCode)
-        return "$name (keyCode $keyCode)"
-    }
+    fun name(keyCode: Int): String = names[keyCode] ?: platformName(keyCode)
+
+    fun label(keyCode: Int): String = "${name(keyCode)} (keyCode $keyCode)"
 
     private fun platformName(keyCode: Int): String =
         KeyEvent.keyCodeToString(keyCode).removePrefix("KEYCODE_").replace('_', ' ')

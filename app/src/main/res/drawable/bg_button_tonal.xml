@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="4dp">
+    <ripple android:color="@color/ripple">
+        <item>
+            <selector>
+                <item android:state_enabled="false">
+                    <shape android:shape="rectangle">
+                        <corners android:radius="@dimen/radius_pill" />
+                        <solid android:color="@color/surface" />
+                    </shape>
+                </item>
+                <item android:state_focused="true">
+                    <shape android:shape="rectangle">
+                        <corners android:radius="@dimen/radius_pill" />
+                        <solid android:color="@color/accent_tint_strong" />
+                    </shape>
+                </item>
+                <item>
+                    <shape android:shape="rectangle">
+                        <corners android:radius="@dimen/radius_pill" />
+                        <solid android:color="@color/surface_raised" />
+                    </shape>
+                </item>
+            </selector>
+        </item>
+    </ripple>
+</inset>

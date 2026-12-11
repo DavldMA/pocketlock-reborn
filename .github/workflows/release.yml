@@ -101,7 +101,7 @@ jobs:
           gh release create "v$NAME" "dist/PocketLock-$NAME.apk" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Pocket Lock $NAME" \
+            --title "Pocket Locker Reborn $NAME" \
             --generate-notes \
             --notes "Version $NAME (versionCode $CODE)."
 

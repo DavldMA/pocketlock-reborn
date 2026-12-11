@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
@@ -26,28 +28,25 @@ import kotlin.math.roundToInt
 class SetupActivity : Activity() {
 
     private var showingPermissions = false
-    private val permissionButtons = listOf(
-        R.id.btnOverlay to Permission.OVERLAY,
-        R.id.btnUsage to Permission.USAGE,
-        R.id.btnNotification to Permission.NOTIFICATIONS,
-        R.id.btnBattery to Permission.BATTERY,
-        R.id.btnAdmin to Permission.ADMIN
+    private class PermissionRow(val row: Int, val status: Int, val button: Int, val permission: Permission)
+
+    private val permissionRows = listOf(
+        PermissionRow(R.id.rowOverlay, R.id.tvOverlayStatus, R.id.btnOverlay, Permission.OVERLAY),
+        PermissionRow(R.id.rowUsage, R.id.tvUsageStatus, R.id.btnUsage, Permission.USAGE),
+        PermissionRow(R.id.rowNotification, R.id.tvNotificationStatus, R.id.btnNotification, Permission.NOTIFICATIONS),
+        PermissionRow(R.id.rowBattery, R.id.tvBatteryStatus, R.id.btnBattery, Permission.BATTERY),
+        PermissionRow(R.id.rowAdmin, R.id.tvAdminStatus, R.id.btnAdmin, Permission.ADMIN)
     )
+    private val navItems = intArrayOf(R.id.btnThemeEditor, R.id.btnButtons, R.id.btnPasscode, R.id.btnPermissions)
+    private var lastNavFocus: View? = null
+    private var lastContentFocus: View? = null
     private lateinit var hintBar: HintBarView
 
     // Values of the "Screen off after" spinner, in seconds; 0 means "never".
     private val screenTimeoutValues = intArrayOf(5, 10, 15, 30, 60, 120, 0)
     private val lockDelayValues = intArrayOf(0, 5, 15, 30, 60, 120, 300, 600)
 
-    // Values of the "Unlock animation" spinner.
-    private val animationValues = arrayOf(
-        Prefs.ANIMATION_SLIDE_DOWN,
-        Prefs.ANIMATION_SLIDE_UP,
-        Prefs.ANIMATION_FADE,
-        Prefs.ANIMATION_ZOOM_OUT,
-        Prefs.ANIMATION_ZOOM_IN,
-        Prefs.ANIMATION_FADE_SLIDE
-    )
+    private val animationValues = ExitAnimations.ALL.map { it.first }
 
     // Values of the "Animation duration" spinner, in milliseconds.
     private val animationDurationValues = intArrayOf(150, 250, 350, 500, 750)
@@ -66,9 +65,9 @@ class SetupActivity : Activity() {
 
         findViewById<ImageButton>(R.id.btnInfo).setOnClickListener { showInstructions() }
 
-        for ((id, permission) in permissionButtons) {
-            findViewById<Button>(id).setOnClickListener {
-                permission.open(this)
+        for (item in permissionRows) {
+            findViewById<Button>(item.button).setOnClickListener {
+                item.permission.open(this)
                 it.postDelayed({ updateStatus() }, 300)
             }
         }
@@ -79,8 +78,8 @@ class SetupActivity : Activity() {
 
         findViewById<Switch>(R.id.swEnabled).setOnCheckedChangeListener(enabledListener)
 
-        findViewById<Button>(R.id.btnAppearance).setOnClickListener {
-            startActivity(Intent(this, AppearanceActivity::class.java))
+        findViewById<Button>(R.id.btnThemeEditor).setOnClickListener {
+            startActivity(Intent(this, ThemeEditorActivity::class.java))
         }
 
         findViewById<Button>(R.id.btnButtons).setOnClickListener {
@@ -91,29 +90,29 @@ class SetupActivity : Activity() {
             startActivity(Intent(this, PasscodeActivity::class.java))
         }
 
-        val cbSound = findViewById<CheckBox>(R.id.cbSound)
+        val cbSound = findViewById<CompoundButton>(R.id.cbSound)
         cbSound.isChecked = Prefs.isSoundEnabled(this)
         cbSound.setOnCheckedChangeListener { _, checked -> Prefs.setSoundEnabled(this, checked) }
 
-        val cbVibration = findViewById<CheckBox>(R.id.cbVibration)
+        val cbVibration = findViewById<CompoundButton>(R.id.cbVibration)
         cbVibration.isChecked = Prefs.isVibrationEnabled(this)
         cbVibration.setOnCheckedChangeListener { _, checked ->
             Prefs.setVibrationEnabled(this, checked)
         }
 
-        val cbTouch = findViewById<CheckBox>(R.id.cbTouch)
+        val cbTouch = findViewById<CompoundButton>(R.id.cbTouch)
         cbTouch.isChecked = Prefs.isTouchEnabled(this)
         cbTouch.setOnCheckedChangeListener { _, checked ->
             Prefs.setTouchEnabled(this, checked)
         }
 
-        val cbTriggers = findViewById<CheckBox>(R.id.cbTriggers)
+        val cbTriggers = findViewById<CompoundButton>(R.id.cbTriggers)
         cbTriggers.isChecked = Prefs.isTriggersEnabled(this)
         cbTriggers.setOnCheckedChangeListener { _, checked ->
             Prefs.setTriggersEnabled(this, checked)
         }
 
-        val cbRememberPresses = findViewById<CheckBox>(R.id.cbRememberPresses)
+        val cbRememberPresses = findViewById<CompoundButton>(R.id.cbRememberPresses)
         cbRememberPresses.isChecked = Prefs.rememberPresses(this)
         cbRememberPresses.setOnCheckedChangeListener { _, checked ->
             Prefs.setRememberPresses(this, checked)
@@ -193,16 +192,7 @@ class SetupActivity : Activity() {
         }
 
         val animationSpinner = findViewById<Spinner>(R.id.spAnimation)
-        val animationLabels = animationValues.map { value ->
-            when (value) {
-                Prefs.ANIMATION_SLIDE_UP -> getString(R.string.animation_slide_up)
-                Prefs.ANIMATION_FADE -> getString(R.string.animation_fade)
-                Prefs.ANIMATION_ZOOM_OUT -> getString(R.string.animation_zoom_out)
-                Prefs.ANIMATION_ZOOM_IN -> getString(R.string.animation_zoom_in)
-                Prefs.ANIMATION_FADE_SLIDE -> getString(R.string.animation_fade_slide)
-                else -> getString(R.string.animation_slide_down)
-            }
-        }
+        val animationLabels = ExitAnimations.ALL.map { getString(it.second) }
         animationSpinner.adapter =
             ArrayAdapter(this, R.layout.spinner_item, animationLabels).apply {
                 setDropDownViewResource(R.layout.spinner_dropdown_item)
@@ -232,9 +222,8 @@ class SetupActivity : Activity() {
                 setDropDownViewResource(R.layout.spinner_dropdown_item)
             }
         val durationIndex = animationDurationValues.indexOf(Prefs.animationDuration(this))
-        durationSpinner.setSelection(
-            if (durationIndex >= 0) durationIndex else animationDurationValues.indexOf(350)
-        )
+        var shownDuration = if (durationIndex >= 0) durationIndex else animationDurationValues.indexOf(350)
+        durationSpinner.setSelection(shownDuration)
         durationSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(
                 parent: AdapterView<*>?,
@@ -242,6 +231,8 @@ class SetupActivity : Activity() {
                 position: Int,
                 id: Long
             ) {
+                if (position == shownDuration) return
+                shownDuration = position
                 Prefs.setAnimationDuration(this@SetupActivity, animationDurationValues[position])
             }
 
@@ -261,7 +252,7 @@ class SetupActivity : Activity() {
                     view.paddingLeft,
                     view.paddingTop,
                     view.paddingRight,
-                    dp(72) + gestureBottom
+                    dp(24) + gestureBottom
                 )
                 insets
             }
@@ -290,7 +281,18 @@ class SetupActivity : Activity() {
             HintBarView.hint(ControllerButton.X, getString(R.string.hint_lock_toggle)),
             HintBarView.hint(ControllerButton.Y, getString(R.string.btn_permissions))
         ))
-        Dpad.install(this, findViewById(R.id.swEnabled))
+        hintBar.followFocus(window.decorView, getString(R.string.hint_select)) { view ->
+            if (view.id in navItems) getString(R.string.hint_open) else SettingsRows.actionLabel(view)
+        }
+        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, focused ->
+            when {
+                focused == null -> Unit
+                isInside(focused, R.id.setup_scroll) -> lastContentFocus = focused
+                isInside(focused, R.id.nav_scroll) -> lastNavFocus = focused
+            }
+        }
+        SettingsRows.bind(findViewById(android.R.id.content))
+        Dpad.install(this, findViewById(R.id.rowEnabled))
 
         val openPermissions = intent.getBooleanExtra(EXTRA_PERMISSIONS, false)
         if (openPermissions) showPermissions(true)
@@ -303,6 +305,31 @@ class SetupActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_PERMISSIONS, false)) showPermissions(true)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val focused = currentFocus
+            val target = when {
+                focused == null -> null
+                event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && isInside(focused, R.id.nav_scroll) ->
+                    lastContentFocus
+                event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && isInside(focused, R.id.setup_scroll) ->
+                    lastNavFocus
+                else -> null
+            }
+            if (target != null && target.isShown && target.requestFocus()) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun isInside(view: View, ancestorId: Int): Boolean {
+        var parent = view.parent
+        while (parent is View) {
+            if (parent.id == ancestorId) return true
+            parent = parent.parent
+        }
+        return false
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -326,6 +353,7 @@ class SetupActivity : Activity() {
     override fun onResume() {
         super.onResume()
         updateStatus()
+        window.decorView.postDelayed({ updateStatus() }, 500)
     }
 
     private fun showPermissions(show: Boolean) {
@@ -333,7 +361,10 @@ class SetupActivity : Activity() {
         findViewById<View>(R.id.tab_permissions).visibility = if (show) View.VISIBLE else View.GONE
         findViewById<View>(R.id.tab_options).visibility = if (show) View.GONE else View.VISIBLE
         findViewById<ScrollView>(R.id.setup_scroll).scrollTo(0, 0)
-        findViewById<View>(if (show) R.id.btnOverlay else R.id.btnPermissions).requestFocus()
+        findViewById<View>(R.id.btnPermissions).isActivated = show
+        hintBar.setLabel(ControllerButton.B, getString(if (show) R.string.hint_back else R.string.hint_exit))
+        hintBar.setLabel(ControllerButton.Y, getString(if (show) R.string.hint_settings else R.string.btn_permissions))
+        findViewById<View>(if (show) R.id.rowOverlay else R.id.btnPermissions).requestFocus()
     }
 
     private fun openWizard() {
@@ -349,30 +380,32 @@ class SetupActivity : Activity() {
     }
 
     private fun updateStatus() {
-        findViewById<TextView>(R.id.tvOverlayStatus).text = statusText(Permission.OVERLAY)
-        findViewById<TextView>(R.id.tvUsageStatus).text = statusText(Permission.USAGE)
-        findViewById<TextView>(R.id.tvNotificationStatus).text = statusText(Permission.NOTIFICATIONS)
-        findViewById<TextView>(R.id.tvBatteryStatus).text = statusText(Permission.BATTERY)
-        findViewById<TextView>(R.id.tvAdminStatus).text = statusText(Permission.ADMIN)
-        for ((id, permission) in permissionButtons) {
-            findViewById<Button>(id).setText(permission.actionLabel(this))
+        permissionRows.forEach(::showStatus)
+        val lock = SystemScreenLock.state(this)
+        findViewById<TextView>(R.id.tvScreenLockStatus).apply {
+            setText(lock.textRes)
+            setTextColor(getColor(lock.colorRes))
         }
-        findViewById<TextView>(R.id.tvScreenLockStatus).setText(SystemScreenLock.state(this).textRes)
-        findViewById<View>(R.id.missing_permissions).visibility =
-            if (Permission.missingRequired(this)) View.VISIBLE else View.GONE
+        val missing = Permission.missingRequired(this)
+        findViewById<View>(R.id.missing_permissions).visibility = if (missing) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.rowTouch).nextFocusUpId = if (missing) R.id.btnOpenWizard else R.id.rowTouch
 
-        findViewById<Button>(R.id.btnPasscode).text = getString(R.string.btn_passcode) + "  ·  " +
-            getString(
-                if (Prefs.hasPasscode(this)) R.string.passcode_setup_status_on
-                else R.string.passcode_setup_status_off
-            )
+        findViewById<Button>(R.id.btnPasscode).text = navWithStatus(
+            R.string.btn_passcode,
+            if (Prefs.hasPasscode(this)) R.string.passcode_setup_status_on else R.string.passcode_setup_status_off
+        )
 
-        findViewById<TextView>(R.id.tvServiceStatus).text =
-            getString(R.string.status_service) + ": " +
-            if (LockService.isRunning) getString(R.string.yes) else getString(R.string.no)
+        val enabled = Prefs.isEnabled(this)
+        findViewById<TextView>(R.id.tvServiceStatus).setText(
+            when {
+                !enabled -> R.string.service_off
+                LockService.isRunning -> R.string.service_active
+                else -> R.string.service_not_running
+            }
+        )
+        findViewById<View>(R.id.rowEnabled).isActivated = enabled
 
         val sw = findViewById<Switch>(R.id.swEnabled)
-        val enabled = Prefs.isEnabled(this)
         if (sw.isChecked != enabled) {
             sw.setOnCheckedChangeListener(null)
             sw.isChecked = enabled
@@ -380,11 +413,25 @@ class SetupActivity : Activity() {
         }
     }
 
-    private fun statusText(permission: Permission): String =
-        getString(if (permission.isGranted(this)) R.string.wizard_granted else R.string.wizard_not_granted)
+    private fun showStatus(item: PermissionRow) {
+        val granted = item.permission.isGranted(this)
+        findViewById<View>(item.row).isActivated = !granted
+        findViewById<TextView>(item.status).apply {
+            setText(if (granted) R.string.wizard_granted else R.string.wizard_not_granted)
+            setTextColor(getColor(if (granted) R.color.accent else R.color.warning))
+        }
+        findViewById<Button>(item.button).apply {
+            setText(item.permission.actionLabel(this@SetupActivity))
+            (if (granted) ButtonLook.TONAL else ButtonLook.WARNING).applyTo(this)
+        }
+    }
 
-    private fun yesNo(value: Boolean): String =
-        if (value) getString(R.string.yes) else getString(R.string.no)
+    private fun navWithStatus(label: Int, status: Int): CharSequence {
+        val title = getString(label)
+        return SpannableString("$title  ${getString(status)}").apply {
+            setSpan(ForegroundColorSpan(getColor(R.color.text_tertiary)), title.length, length, 0)
+        }
+    }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 

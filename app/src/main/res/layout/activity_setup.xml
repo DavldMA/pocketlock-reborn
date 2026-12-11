@@ -2,539 +2,157 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="20dp">
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/space_l"
+    android:paddingTop="@dimen/space_s"
+    android:paddingEnd="@dimen/space_l">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+    <ScrollView
+        android:id="@+id/nav_scroll"
+        android:layout_width="@dimen/nav_pane_width"
+        android:layout_height="match_parent"
+        android:scrollbars="none">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/space_xs"
+            android:paddingTop="@dimen/space_s"
+            android:paddingEnd="@dimen/space_xs"
+            android:paddingBottom="@dimen/space_s">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/space_s">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:autoSizeMaxTextSize="@dimen/text_display"
+                    android:autoSizeMinTextSize="18sp"
+                    android:autoSizeTextType="uniform"
+                    android:maxLines="1"
+                    android:text="@string/setup_title"
+                    android:textAppearance="@style/TextAppearance.Pocket.Display" />
+
+                <ImageButton
+                    android:id="@+id/btnInfo"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/instructions_title"
+                    android:foreground="@drawable/focus_ring_circle"
+                    android:src="@drawable/ic_info"
+                    android:tint="@color/text_secondary" />
+            </LinearLayout>
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/setup_title"
-                android:textColor="@android:color/white"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/space_s"
                 android:text="@string/setup_subtitle"
-                android:textColor="#AAAAAA"
-                android:textSize="13sp" />
+                android:textAppearance="@style/TextAppearance.Pocket.Secondary" />
+
+            <LinearLayout
+                android:id="@+id/rowEnabled"
+                style="@style/Widget.Pocket.Row"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_hero"
+                android:foreground="@drawable/focus_ring_card"
+                android:minHeight="76dp"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp">
+
+                <ImageView
+                    android:id="@+id/ivLockState"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="12dp"
+                    android:importantForAccessibility="no"
+                    android:padding="8dp"
+                    android:background="@drawable/bg_icon_circle"
+                    android:src="@drawable/ic_lock"
+                    android:tint="@color/nav_icon" />
+
+                <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                    <TextView
+                        style="@style/Widget.Pocket.RowTitle"
+                        android:text="@string/switch_enabled"
+                        android:textAppearance="@style/TextAppearance.Pocket.Hero" />
+
+                    <TextView
+                        android:id="@+id/tvServiceStatus"
+                        style="@style/Widget.Pocket.RowSummary" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/swEnabled"
+                    style="@style/Widget.Pocket.RowSwitch" />
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/Widget.Pocket.Card"
+                android:layout_marginTop="@dimen/space_s">
+
+                <Button
+                    android:id="@+id/btnThemeEditor"
+                    style="@style/Widget.Pocket.NavItem"
+                    android:drawableStart="@drawable/ic_palette"
+                    android:text="@string/btn_theme_editor" />
+
+                <Button
+                    android:id="@+id/btnButtons"
+                    style="@style/Widget.Pocket.NavItem"
+                    android:drawableStart="@drawable/ic_gamepad"
+                    android:text="@string/btn_buttons" />
+
+                <Button
+                    android:id="@+id/btnPasscode"
+                    style="@style/Widget.Pocket.NavItem"
+                    android:drawableStart="@drawable/ic_key"
+                    android:text="@string/btn_passcode" />
+
+                <Button
+                    android:id="@+id/btnPermissions"
+                    android:nextFocusDown="@id/btnPermissions"
+                    style="@style/Widget.Pocket.NavItem"
+                    android:drawableStart="@drawable/ic_shield"
+                    android:text="@string/btn_permissions" />
+            </LinearLayout>
         </LinearLayout>
-
-        <ImageButton
-            android:id="@+id/btnInfo"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/instructions_title"
-            android:src="@drawable/ic_info" />
-    </LinearLayout>
-
+    </ScrollView>
 
     <ScrollView
         android:id="@+id/setup_scroll"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="12dp"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="@dimen/space_l"
         android:layout_weight="1"
-        android:fillViewport="true">
+        android:fillViewport="true"
+        android:scrollbars="none">
 
         <FrameLayout
             android:id="@+id/setup_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingBottom="72dp">
-
-            <LinearLayout
-                android:id="@+id/tab_permissions"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:text="@string/permissions_title"
-                    android:textColor="@android:color/white"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-
-                <pl.iskri.pocketlock.WrappingRowLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/status_overlay"
-                            android:textColor="@android:color/white"
-                            android:textSize="16sp" />
-
-                        <TextView
-                            android:id="@+id/tvOverlayStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:textColor="#AAAAAA"
-                            android:textSize="14sp" />
-                    </LinearLayout>
-
-                    <Button
-                        android:id="@+id/btnOverlay"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/btn_grant" />
-                </pl.iskri.pocketlock.WrappingRowLayout>
-
-                <pl.iskri.pocketlock.WrappingRowLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/status_usage_access"
-                            android:textColor="@android:color/white"
-                            android:textSize="16sp" />
-
-                        <TextView
-                            android:id="@+id/tvUsageStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:textColor="#AAAAAA"
-                            android:textSize="14sp" />
-                    </LinearLayout>
-
-                    <Button
-                        android:id="@+id/btnUsage"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/btn_grant" />
-                </pl.iskri.pocketlock.WrappingRowLayout>
-
-                <pl.iskri.pocketlock.WrappingRowLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/status_notifications"
-                            android:textColor="@android:color/white"
-                            android:textSize="16sp" />
-
-                        <TextView
-                            android:id="@+id/tvNotificationStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:textColor="#AAAAAA"
-                            android:textSize="14sp" />
-                    </LinearLayout>
-
-                    <Button
-                        android:id="@+id/btnNotification"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/btn_grant" />
-                </pl.iskri.pocketlock.WrappingRowLayout>
-
-                <pl.iskri.pocketlock.WrappingRowLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/status_battery"
-                            android:textColor="@android:color/white"
-                            android:textSize="16sp" />
-
-                        <TextView
-                            android:id="@+id/tvBatteryStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:textColor="#AAAAAA"
-                            android:textSize="14sp" />
-                    </LinearLayout>
-
-                    <Button
-                        android:id="@+id/btnBattery"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/btn_grant" />
-                </pl.iskri.pocketlock.WrappingRowLayout>
-
-                <pl.iskri.pocketlock.WrappingRowLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/status_device_admin"
-                            android:textColor="@android:color/white"
-                            android:textSize="16sp" />
-
-                        <TextView
-                            android:id="@+id/tvAdminStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:textColor="#AAAAAA"
-                            android:textSize="14sp" />
-                    </LinearLayout>
-
-                    <Button
-                        android:id="@+id/btnAdmin"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/btn_grant" />
-                </pl.iskri.pocketlock.WrappingRowLayout>
-
-                <pl.iskri.pocketlock.WrappingRowLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/wizard_screen_lock_title"
-                            android:textColor="@android:color/white"
-                            android:textSize="16sp" />
-
-                        <TextView
-                            android:id="@+id/tvScreenLockStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:textColor="#AAAAAA"
-                            android:textSize="14sp" />
-                    </LinearLayout>
-
-                    <Button
-                        android:id="@+id/btnScreenLock"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/btn_manage" />
-                </pl.iskri.pocketlock.WrappingRowLayout>
-
-                <Button
-                    android:id="@+id/btnRunWizard"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:text="@string/btn_run_wizard" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/tab_options"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <LinearLayout
-                    android:id="@+id/missing_permissions"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:background="#33FFB74D"
-                    android:orientation="vertical"
-                    android:padding="12dp"
-                    android:visibility="gone">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/permissions_missing"
-                        android:textColor="@android:color/white"
-                        android:textSize="15sp" />
-
-                    <Button
-                        android:id="@+id/btnOpenWizard"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/btn_open_wizard" />
-                </LinearLayout>
-
-                <Switch
-                    android:id="@+id/swEnabled"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/switch_enabled"
-                    android:textColor="@android:color/white"
-                    android:textSize="18sp" />
-
-                <TextView
-                    android:id="@+id/tvServiceStatus"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="#AAAAAA"
-                    android:textSize="14sp" />
-
-                <CheckBox
-                    android:id="@+id/cbSound"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="@string/checkbox_sound"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp" />
-
-                <CheckBox
-                    android:id="@+id/cbVibration"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/checkbox_vibration"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp" />
-
-                <CheckBox
-                    android:id="@+id/cbTouch"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/checkbox_touch"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="@string/touch_hint"
-                    android:textColor="#AAAAAA"
-                    android:textSize="13sp" />
-
-                <CheckBox
-                    android:id="@+id/cbTriggers"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/checkbox_triggers"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="@string/triggers_hint"
-                    android:textColor="#AAAAAA"
-                    android:textSize="13sp" />
-
-                <CheckBox
-                    android:id="@+id/cbRememberPresses"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/checkbox_remember_presses"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="@string/remember_presses_hint"
-                    android:textColor="#AAAAAA"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="@string/lock_delay_label"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@+id/spLockDelay"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:minWidth="200dp"
-                    android:background="@drawable/bg_spinner"
-                    android:popupBackground="@drawable/bg_spinner_popup"
-                    android:spinnerMode="dropdown" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/lock_delay_hint"
-                    android:textColor="#AAAAAA"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="@string/screen_timeout_label"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@+id/spScreenTimeout"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:minWidth="200dp"
-                    android:background="@drawable/bg_spinner"
-                    android:popupBackground="@drawable/bg_spinner_popup"
-                    android:spinnerMode="dropdown" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/screen_timeout_hint"
-                    android:textColor="#AAAAAA"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="@string/animation_type_label"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@+id/spAnimation"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:minWidth="200dp"
-                    android:background="@drawable/bg_spinner"
-                    android:popupBackground="@drawable/bg_spinner_popup"
-                    android:spinnerMode="dropdown" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="@string/animation_duration_label"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@+id/spAnimationDuration"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:minWidth="200dp"
-                    android:background="@drawable/bg_spinner"
-                    android:popupBackground="@drawable/bg_spinner_popup"
-                    android:spinnerMode="dropdown" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="@string/button_style_label"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@+id/spButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:minWidth="200dp"
-                    android:background="@drawable/bg_spinner"
-                    android:popupBackground="@drawable/bg_spinner_popup"
-                    android:spinnerMode="dropdown" />
-
-                <CheckBox
-                    android:id="@+id/cbNotification"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/checkbox_notification"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp"
-                    android:visibility="gone" />
-
-                <Button
-                    android:id="@+id/btnAppearance"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="@string/btn_appearance" />
-
-                <Button
-                    android:id="@+id/btnButtons"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/btn_buttons" />
-
-                <Button
-                    android:id="@+id/btnPasscode"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/btn_passcode" />
-
-                <Button
-                    android:id="@+id/btnPermissions"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/btn_permissions" />
-            </LinearLayout>
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:paddingStart="@dimen/space_xs"
+            android:paddingTop="@dimen/space_s"
+            android:paddingEnd="@dimen/space_xs"
+            android:paddingBottom="@dimen/space_l">
+
+            <include layout="@layout/setup_permissions" />
+
+            <include layout="@layout/setup_options" />
         </FrameLayout>
     </ScrollView>
 </LinearLayout>

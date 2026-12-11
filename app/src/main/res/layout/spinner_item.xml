@@ -3,11 +3,10 @@
     android:id="@android:id/text1"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="44dp"
+    android:minHeight="40dp"
     android:gravity="center_vertical"
     android:ellipsize="end"
     android:maxLines="1"
-    android:paddingStart="14dp"
-    android:paddingEnd="42dp"
-    android:textColor="@android:color/white"
-    android:textSize="16sp" />
+    android:paddingStart="16dp"
+    android:paddingEnd="40dp"
+    android:textAppearance="@style/TextAppearance.Pocket.Value" />

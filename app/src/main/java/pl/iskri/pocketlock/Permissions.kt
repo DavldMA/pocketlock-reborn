@@ -15,11 +15,11 @@ import android.os.PowerManager
 import android.provider.Settings
 
 enum class Permission(val titleRes: Int, val descriptionRes: Int, val required: Boolean) {
-    OVERLAY(R.string.status_overlay, R.string.wizard_overlay_text, true),
-    USAGE(R.string.status_usage_access, R.string.wizard_usage_text, false),
-    NOTIFICATIONS(R.string.status_notifications, R.string.wizard_notifications_text, false),
-    BATTERY(R.string.status_battery, R.string.wizard_battery_text, false),
-    ADMIN(R.string.status_device_admin, R.string.wizard_admin_text, false);
+    OVERLAY(R.string.perm_overlay_title, R.string.wizard_overlay_text, true),
+    USAGE(R.string.perm_usage_title, R.string.wizard_usage_text, false),
+    NOTIFICATIONS(R.string.perm_notifications_title, R.string.wizard_notifications_text, false),
+    BATTERY(R.string.perm_battery_title, R.string.wizard_battery_text, false),
+    ADMIN(R.string.perm_admin_title, R.string.wizard_admin_text, false);
 
     fun isGranted(context: Context): Boolean = when (this) {
         OVERLAY -> Settings.canDrawOverlays(context)
@@ -96,11 +96,11 @@ enum class Permission(val titleRes: Int, val descriptionRes: Int, val required: 
 }
 
 object SystemScreenLock {
-    enum class State(val textRes: Int, val color: Int) {
-        NONE(R.string.screen_lock_ok, 0xFF7CE38B.toInt()),
-        SWIPE(R.string.screen_lock_swipe, 0xFFFFB74D.toInt()),
-        SECURE(R.string.screen_lock_secure, 0xFFFFB74D.toInt()),
-        UNKNOWN(R.string.screen_lock_unknown, 0xFFAAAAAA.toInt())
+    enum class State(val textRes: Int, val colorRes: Int) {
+        NONE(R.string.screen_lock_ok, R.color.accent),
+        SWIPE(R.string.screen_lock_swipe, R.color.warning),
+        SECURE(R.string.screen_lock_secure, R.color.warning),
+        UNKNOWN(R.string.screen_lock_unknown, R.color.text_secondary)
     }
 
     // Android has no public API telling "None" from others, so this relies on what LockService saw on the last wake

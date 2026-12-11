@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tab_options"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/missing_permissions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_s"
+        android:background="@drawable/bg_card_warning"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/space_m"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_warning"
+            android:tint="@color/warning" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_m"
+            android:layout_marginEnd="@dimen/space_m"
+            android:layout_weight="1"
+            android:text="@string/permissions_missing"
+            android:textAppearance="@style/TextAppearance.Pocket.Row"
+            android:textSize="@dimen/text_value" />
+
+        <Button
+            android:id="@+id/btnOpenWizard"
+            android:nextFocusUp="@id/btnOpenWizard"
+            style="@style/Widget.Pocket.Button.Primary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/btn_open_wizard" />
+    </LinearLayout>
+
+    <TextView
+        style="@style/Widget.Pocket.SectionHeader"
+        android:text="@string/section_unlocking" />
+
+    <LinearLayout style="@style/Widget.Pocket.Card">
+
+        <LinearLayout
+            android:id="@+id/rowTouch"
+            style="@style/Widget.Pocket.Row">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <TextView
+                    style="@style/Widget.Pocket.RowTitle"
+                    android:text="@string/checkbox_touch" />
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/touch_hint" />
+            </LinearLayout>
+
+            <Switch
+                android:id="@+id/cbTouch"
+                style="@style/Widget.Pocket.RowSwitch" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowTriggers"
+            style="@style/Widget.Pocket.Row">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <TextView
+                    style="@style/Widget.Pocket.RowTitle"
+                    android:text="@string/checkbox_triggers" />
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/triggers_hint" />
+            </LinearLayout>
+
+            <Switch
+                android:id="@+id/cbTriggers"
+                style="@style/Widget.Pocket.RowSwitch" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowRememberPresses"
+            style="@style/Widget.Pocket.Row">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <TextView
+                    style="@style/Widget.Pocket.RowTitle"
+                    android:text="@string/checkbox_remember_presses" />
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/remember_presses_hint" />
+            </LinearLayout>
+
+            <Switch
+                android:id="@+id/cbRememberPresses"
+                style="@style/Widget.Pocket.RowSwitch" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        style="@style/Widget.Pocket.SectionHeader"
+        android:text="@string/section_feedback" />
+
+    <LinearLayout style="@style/Widget.Pocket.Card">
+
+        <LinearLayout
+            android:id="@+id/rowSound"
+            style="@style/Widget.Pocket.Row">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <TextView
+                    style="@style/Widget.Pocket.RowTitle"
+                    android:text="@string/checkbox_sound" />
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/sound_summary" />
+            </LinearLayout>
+
+            <Switch
+                android:id="@+id/cbSound"
+                style="@style/Widget.Pocket.RowSwitch" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowVibration"
+            style="@style/Widget.Pocket.Row">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <TextView
+                    style="@style/Widget.Pocket.RowTitle"
+                    android:text="@string/checkbox_vibration" />
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/vibration_summary" />
+            </LinearLayout>
+
+            <Switch
+                android:id="@+id/cbVibration"
+                style="@style/Widget.Pocket.RowSwitch" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        style="@style/Widget.Pocket.SectionHeader"
+        android:text="@string/section_timing" />
+
+    <LinearLayout style="@style/Widget.Pocket.Card">
+
+        <LinearLayout
+            android:id="@+id/rowLockDelay"
+            style="@style/Widget.Pocket.Row">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <TextView
+                    style="@style/Widget.Pocket.RowTitle"
+                    android:text="@string/lock_delay_label" />
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/lock_delay_hint" />
+            </LinearLayout>
+
+            <Spinner
+                android:id="@+id/spLockDelay"
+                style="@style/Widget.Pocket.RowSpinner" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowScreenTimeout"
+            style="@style/Widget.Pocket.Row">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <TextView
+                    style="@style/Widget.Pocket.RowTitle"
+                    android:text="@string/screen_timeout_label" />
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/screen_timeout_hint" />
+            </LinearLayout>
+
+            <Spinner
+                android:id="@+id/spScreenTimeout"
+                style="@style/Widget.Pocket.RowSpinner" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        style="@style/Widget.Pocket.SectionHeader"
+        android:text="@string/section_style" />
+
+    <LinearLayout style="@style/Widget.Pocket.Card">
+
+        <LinearLayout
+            android:id="@+id/rowAnimation"
+            style="@style/Widget.Pocket.Row">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <TextView
+                    style="@style/Widget.Pocket.RowTitle"
+                    android:text="@string/animation_type_label" />
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/animation_summary" />
+            </LinearLayout>
+
+            <Spinner
+                android:id="@+id/spAnimation"
+                style="@style/Widget.Pocket.RowSpinner" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowAnimationDuration"
+            style="@style/Widget.Pocket.Row">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <TextView
+                    style="@style/Widget.Pocket.RowTitle"
+                    android:text="@string/animation_duration_label" />
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/animation_duration_summary" />
+            </LinearLayout>
+
+            <Spinner
+                android:id="@+id/spAnimationDuration"
+                style="@style/Widget.Pocket.RowSpinner" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowButtonStyle"
+            android:nextFocusDown="@id/rowButtonStyle"
+            style="@style/Widget.Pocket.Row">
+
+            <LinearLayout style="@style/Widget.Pocket.RowText">
+
+                <TextView
+                    style="@style/Widget.Pocket.RowTitle"
+                    android:text="@string/button_style_label" />
+
+                <TextView
+                    style="@style/Widget.Pocket.RowSummary"
+                    android:text="@string/button_style_summary" />
+            </LinearLayout>
+
+            <Spinner
+                android:id="@+id/spButtonStyle"
+                style="@style/Widget.Pocket.RowSpinner" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <CheckBox
+        android:id="@+id/cbNotification"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/checkbox_notification"
+        android:visibility="gone" />
+</LinearLayout>

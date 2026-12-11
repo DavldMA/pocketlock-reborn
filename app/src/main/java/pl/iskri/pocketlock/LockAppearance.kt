@@ -12,7 +12,6 @@ import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.ImageView
-import android.widget.LinearLayout
 import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -68,13 +67,16 @@ object LockAppearance {
     fun apply(root: View, context: Context) {
         val background = root.findViewById<ImageView>(R.id.bg_image)
         val video = root.findViewById<BackgroundVideoView>(R.id.bg_video)
-        val dots = root.findViewById<LinearLayout>(R.id.dots_container)
+        val dots = root.findViewById<IndicatorView>(R.id.dots_container)
         val topBar = root.findViewById<LockTopBar>(R.id.top_bar)
+        val theme = LockTheme.load(context)
+        root.findViewById<ThemeElementsView>(R.id.theme_elements)?.configure(theme.elements, theme.home.enabled)
+        root.findViewById<RippleView>(R.id.ripple)?.configure(theme.ripple, theme.particles)
         if (background != null) {
             applyBackground(background, video, context, root.width, root.height)
         }
         if (dots != null) {
-            applyDots(dots, context, root.width, root.height)
+            applyDots(dots, theme.indicator, context, root.width, root.height)
         }
         topBar?.applyAppearance()
     }
@@ -182,23 +184,16 @@ object LockAppearance {
         return max(0f, (drawnW - rootW) / 2f) to max(0f, (drawnH - rootH) / 2f)
     }
 
-    private fun applyDots(dots: LinearLayout, context: Context, rootW: Int, rootH: Int) {
+    private fun applyDots(dots: IndicatorView, theme: IndicatorTheme, context: Context, rootW: Int, rootH: Int) {
         val dotScale = Prefs.dotScale(context)
         val spacing = Prefs.dotSpacing(context)
-        val size = dp(context, 30f * dotScale)
-        val margin = dp(context, 16f * dotScale * spacing)
-        for (i in 0 until dots.childCount) {
-            val dot = dots.getChildAt(i)
-            val lp = dot.layoutParams as LinearLayout.LayoutParams
-            if (lp.width != size || lp.height != size ||
-                lp.leftMargin != margin || lp.rightMargin != margin) {
-                lp.width = size
-                lp.height = size
-                lp.leftMargin = margin
-                lp.rightMargin = margin
-                dot.layoutParams = lp
-            }
-        }
+        dots.configure(
+            theme,
+            Prefs.dotActiveColor(context),
+            Prefs.dotInactiveColor(context),
+            dp(context, 30f * dotScale).toFloat(),
+            dp(context, 16f * dotScale * spacing).toFloat()
+        )
         if (rootW > 0 && rootH > 0) {
             dots.translationX = (Prefs.dotCenterX(context) - 0.5f) * rootW
             dots.translationY = (Prefs.dotCenterY(context) - 0.5f) * rootH

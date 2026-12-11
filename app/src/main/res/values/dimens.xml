@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="space_xs">4dp</dimen>
+    <dimen name="space_s">8dp</dimen>
+    <dimen name="space_m">16dp</dimen>
+    <dimen name="space_l">24dp</dimen>
+
+    <dimen name="radius_card">20dp</dimen>
+    <dimen name="radius_row">14dp</dimen>
+    <dimen name="radius_pill">24dp</dimen>
+
+    <dimen name="row_min_height">60dp</dimen>
+    <dimen name="row_text_inset">24dp</dimen>
+    <dimen name="button_height">48dp</dimen>
+    <dimen name="nav_pane_width">296dp</dimen>
+    <dimen name="focus_stroke">2dp</dimen>
+
+    <dimen name="text_display">26sp</dimen>
+    <dimen name="text_hero">20sp</dimen>
+    <dimen name="text_row">16sp</dimen>
+    <dimen name="text_value">15sp</dimen>
+    <dimen name="text_section">14sp</dimen>
+    <dimen name="text_secondary">13sp</dimen>
+</resources>
