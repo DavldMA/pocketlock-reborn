@@ -9,6 +9,95 @@ work on any Android 8.1+ device.
 
 > **AI-assisted project.** Pocket Locker Reborn is built with the help of AI coding assistants.
 
+## Screenshots
+
+### On a dual-screen handheld
+
+The top screen shows the lock too, with the same theme or one of its own. While you edit, it becomes a live preview.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/dual-arcade.png" alt="Arcade theme on both screens" /></td>
+    <td><img src="docs/screenshots/dual-retro.png" alt="Retro handheld theme on both screens" /></td>
+  </tr>
+  <tr>
+    <td align="center">Arcade</td>
+    <td align="center">Retro handheld</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/dual-dotmatrix.png" alt="Dot matrix theme on both screens" /></td>
+    <td><img src="docs/screenshots/dual-hearts.png" alt="Hearts theme on both screens" /></td>
+  </tr>
+  <tr>
+    <td align="center">Dot matrix</td>
+    <td align="center">Hearts</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/dual-dashboard.png" alt="Dashboard theme on both screens" /></td>
+    <td><img src="docs/screenshots/dual-mood.png" alt="Battery mood theme on both screens" /></td>
+  </tr>
+  <tr>
+    <td align="center">Dashboard</td>
+    <td align="center">Battery mood</td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/dual-editor.png" alt="Lock editor on the bottom screen with the live preview on the top screen" width="50%" /></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">Lock editor with the live preview on top</td>
+  </tr>
+</table>
+
+### Console-style prompts
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/prompt-wii.png" alt="Wii-style prompt: Press A to continue" /></td>
+    <td><img src="docs/screenshots/prompt-playstation.png" alt="PlayStation-style prompt: Press X to continue" /></td>
+  </tr>
+  <tr>
+    <td align="center">Wii-style</td>
+    <td align="center">PlayStation-style</td>
+  </tr>
+</table>
+
+### App
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/lock.png" alt="Lock screen" /></td>
+    <td><img src="docs/screenshots/lock-press.png" alt="Lock screen with the A-button prompt" /></td>
+  </tr>
+  <tr>
+    <td align="center">Lock screen</td>
+    <td align="center">Unlock prompt</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/setup.png" alt="Settings" /></td>
+    <td><img src="docs/screenshots/permissions.png" alt="Permissions" /></td>
+  </tr>
+  <tr>
+    <td align="center">Settings</td>
+    <td align="center">Permissions</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/editor.png" alt="Lock editor" /></td>
+    <td><img src="docs/screenshots/editor-top.png" alt="Lock editor preview on the second screen" /></td>
+  </tr>
+  <tr>
+    <td align="center">Lock editor</td>
+    <td align="center">Live preview on the second screen</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/buttons.png" alt="Unlock buttons" /></td>
+    <td><img src="docs/screenshots/passcode.png" alt="Button password" /></td>
+  </tr>
+  <tr>
+    <td align="center">Unlock buttons</td>
+    <td align="center">Button password</td>
+  </tr>
+</table>
+
 ## Features
 
 - **3-press unlock** — any button, trigger or screen tap counts; progress shown as three dots.

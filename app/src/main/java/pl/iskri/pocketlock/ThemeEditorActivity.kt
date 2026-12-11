@@ -142,7 +142,7 @@ class ThemeEditorActivity : Activity() {
         screenW = size.first
         screenH = size.second
         val shown = previewScreen()
-        val base: Context = if (editScreen == ThemeScreen.SECOND && display != null) createDisplayContext(display) else this
+        val base: Context = if (editScreen == ThemeScreen.SECOND && display != null) DualScreen.mainScaled(createDisplayContext(display), display) else this
         val themed = when {
             shown == null -> base
             base === this && shown == editScreen -> base

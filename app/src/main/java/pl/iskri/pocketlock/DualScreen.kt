@@ -3,7 +3,9 @@ package pl.iskri.pocketlock
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.hardware.display.DisplayManager
+import android.util.DisplayMetrics
 import android.view.Display
 import android.view.LayoutInflater
 import java.io.File
@@ -97,6 +99,21 @@ object DualScreen {
         context.getSystemService(DisplayManager::class.java).displays.filter {
             it.displayId != Display.DEFAULT_DISPLAY && it.flags and Display.FLAG_PRIVATE == 0
         }
+
+    // Second panels can report a far lower density at the same resolution, which would shrink
+    // every dp-sized item there; draw with the main panel's density scaled to this panel's size
+    fun mainScaled(context: Context, display: Display): Context {
+        val main = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+            ?: return context
+        val mainMetrics = DisplayMetrics().also { main.getRealMetrics(it) }
+        val metrics = DisplayMetrics().also { display.getRealMetrics(it) }
+        val mainShort = minOf(mainMetrics.widthPixels, mainMetrics.heightPixels)
+        val short = minOf(metrics.widthPixels, metrics.heightPixels)
+        if (mainShort <= 0 || short <= 0) return context
+        val config = Configuration(context.resources.configuration)
+        config.densityDpi = mainMetrics.densityDpi * short / mainShort
+        return context.createConfigurationContext(config)
+    }
 
     fun secondThemeExists(context: Context): Boolean =
         File(filesDir(wrap(context, ThemeScreen.SECOND)), LockTheme.THEME_FILE).exists()

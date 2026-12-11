@@ -128,8 +128,9 @@ class SecondaryCovers(
                 displayContext
             }
             val wm = windowContext.getSystemService(WindowManager::class.java)
-            val lockView = themedView(windowContext)
-            val view = Cover(windowContext, lockView, onKey, onMotion, onTap)
+            val viewContext = DualScreen.mainScaled(windowContext, display)
+            val lockView = themedView(viewContext)
+            val view = Cover(viewContext, lockView, onKey, onMotion, onTap)
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -149,13 +150,13 @@ class SecondaryCovers(
         }
     }
 
-    private fun themedView(windowContext: Context): LockOverlayView? {
+    private fun themedView(viewContext: Context): LockOverlayView? {
         val screen = when (mode) {
             SecondScreenMode.OFF -> return null
             SecondScreenMode.SAME -> ThemeScreen.MAIN
             SecondScreenMode.OWN -> ThemeScreen.SECOND
         }
-        val themed = ScreenContext(windowContext, screen)
+        val themed = ScreenContext(viewContext, screen)
         val view = LayoutInflater.from(themed).inflate(R.layout.activity_lock, null) as LockOverlayView
         view.interactive = false
         view.following = true
@@ -186,6 +187,8 @@ class SecondaryCovers(
             descendantFocusability = FOCUS_BLOCK_DESCENDANTS
             isFocusable = true
             isFocusableInTouchMode = true
+            // Holding focus would make the framework paint its focus highlight over the whole screen
+            defaultFocusHighlightEnabled = false
         }
 
         override fun onAttachedToWindow() {
